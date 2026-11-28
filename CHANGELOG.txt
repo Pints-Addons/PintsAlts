@@ -1,5 +1,14 @@
 Pint's Alts - Changelog
 
+v1.6.15
+- New Attune tab: raid attunements and dungeon keys, step by step, with your characters side by side - Molten Core,
+  Onyxia (the Horde and Alliance chains), Blackwing Lair, Naxxramas, Upper Blackrock Spire, the Scholomance key and the
+  Shadowforge Key. A tick for each step handed in, a ? for the one in a character's quest log now, and an Attuned row.
+  Each character's progress is saved when you log in on it. Hover a step for who starts it and what it asks; click it
+  to open it in Pint's Quest Book.
+- Attune: a character list at the top left - all your level 50+ characters side by side, or pick any one alt (any
+  level, either faction) to see where it stands on every attunement: Attuned, step 3 of 12 done, not started.
+
 v1.6.14
 - WoW Forever: the Skills tab lists the weapon skills each character knows (the game no longer puts them in the
   skill list, so they're read from the weapon spells), and "Still to learn" leaves those out.
