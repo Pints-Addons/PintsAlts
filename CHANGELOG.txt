@@ -1,5 +1,15 @@
 Pint's Alts - Changelog
 
+v1.6.16
+- BiS: level-60 lists from Wowhead's WoW Forever guides (updated 17-29 Nov 2026) for Balance, Feral (tank and DPS) and
+  Restoration Druid; Beast Mastery, Marksmanship and Survival Hunter; Arcane, Fire and Frost Mage; Holy, Protection and
+  Retribution Paladin; Discipline, Holy and Shadow Priest; Assassination, Combat and Subtlety Rogue; Elemental,
+  Enhancement and Restoration Shaman; Affliction, Demonology and Destruction Warlock; Arms, Fury and Protection Warrior.
+  Best first, then the "great" and "good" picks, topped up with the old list where Wowhead gives fewer. Both factions'
+  PvP and reputation pieces are listed. Levels 20-50 are unchanged.
+- BiS: "(BoE)" after an item's name when it binds on equip - it can be bought on the auction house.
+- BiS: the source line says which lists come from Wowhead.
+
 v1.6.15
 - New Attune tab: raid attunements and dungeon keys, step by step, with your characters side by side - Molten Core,
   Onyxia (the Horde and Alliance chains), Blackwing Lair, Naxxramas, Upper Blackrock Spire, the Scholomance key and the

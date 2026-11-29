@@ -97,6 +97,11 @@ local SPEC_ROLE = {
   assassination = "agile", combat = "agile", subtlety = "agile",
   ["beast-mastery"] = "hunter", marksmanship = "hunter", survival = "hunter",
 }
+-- where a spec's lists come from: Wowhead's WoW Forever guides for level 60 where they've been brought in, wowtbc.gg otherwise
+function B.SourceName(spec)
+  if PintsBisData.wowhead and PintsBisData.wowhead[spec] then return "Wowhead (level 60), wowtbc.gg (20-50)" end
+  return "wowtbc.gg"
+end
 function B.SpecRole(spec, cls)
   if not spec then return nil end
   local s = cls and spec:gsub("%-" .. cls .. "$", "") or spec
@@ -485,11 +490,11 @@ function B.Fill(c)
   pane.mine:SetEnabled(planned ~= nil)
   local note
   if pickCap then
-    note = ("%s: the level %d list (click it again for your level).  Source: wowtbc.gg"):format(Pretty(spec, cls), pickCap)
+    note = ("%s: the level %d list (click it again for your level).  Source: %s"):format(Pretty(spec, cls), pickCap, B.SourceName(spec))
   else
-    note = ("%s at level %d%s: the level %d list%s.  Source: wowtbc.gg"):format(Pretty(spec, cls), lvl,
+    note = ("%s at level %d%s: the level %d list%s.  Source: %s"):format(Pretty(spec, cls), lvl,
       planned and (" |cff80c0ff(planning ahead - you're " .. (c.level or 1) .. ")|r") or "", f,
-      (nextCap and n > 0) and (", plus |cff40ff40" .. n .. "|r piece" .. (n == 1 and "" or "s") .. " from the level " .. nextCap .. " list you can use now") or "")
+      (nextCap and n > 0) and (", plus |cff40ff40" .. n .. "|r piece" .. (n == 1 and "" or "s") .. " from the level " .. nextCap .. " list you can use now") or "", B.SourceName(spec))
   end
   for i, b in ipairs(BRACKETS) do
     local on = b == pickCap
@@ -559,7 +564,9 @@ function B.Fill(c)
         r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark"); r.icon:Show()
         r.name:ClearAllPoints(); r.name:SetPoint("TOPLEFT", 76, -2)
         local col = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q]
-        r.name:SetText(((col and col.hex) or "|cffffffff") .. (name or it[3] or ("item " .. id)) .. "|r")
+        -- (BoE): binds when equipped - it can be bought on the auction house
+        local boe = select(14, GetItemInfo(id)) == 2
+        r.name:SetText(((col and col.hex) or "|cffffffff") .. (name or it[3] or ("item " .. id)) .. "|r" .. (boe and " |cff40c0ff(BoE)|r" or ""))
         r.src:SetText("|cffd4a24c" .. (src ~= "" and src or "Source unknown") .. "|r" ..
           ((not pickCap and fromCap > Floor(lvl)) and ("  |cff40ff40(level " .. fromCap .. " list)|r") or ""))
         r.have:SetText(held[id] or "")

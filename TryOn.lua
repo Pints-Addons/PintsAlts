@@ -839,7 +839,7 @@ local function RenderBis()
     local tag = (b.kind == "twohand") and "  |cff909090Two-Hand|r" or ""
     if b.kind == "twohand" then two = true end
     r.name:SetText((b.rank == 1 and "|cffffd100#1|r " or ("|cffc0c0c0#" .. b.rank .. "|r ")) .. ((col and col.hex) or "|cffffffff") ..
-      (name or b.name or ("item " .. b.id)) .. "|r" .. tag .. (worn and "  |cff40ff40worn|r" or ""))
+      (name or b.name or ("item " .. b.id)) .. "|r" .. (select(14, GetItemInfo(b.id)) == 2 and " |cff40c0ff(BoE)|r" or "") .. tag .. (worn and "  |cff40ff40worn|r" or ""))
     r.src:SetText("|cffd4a24c" .. (b.src ~= "" and b.src or "Source unknown") .. "|r" ..
       ((floor and b.cap > floor) and ("  |cff40ff40(level " .. b.cap .. " list)|r") or ""))
     r.pct:SetText("")
