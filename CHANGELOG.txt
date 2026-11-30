@@ -1,5 +1,9 @@
 Pint's Alts - Changelog
 
+v1.6.19
+- Recipe book (Ledger, Skills - click a profession) and Craft Upgrades on WoW Forever: opening a profession now records
+  its recipes, reagents and what they make (it read the old profession window, which Forever doesn't have).
+
 v1.6.18
 - Characters, Reputation: works on WoW Forever (it read reputations the old way, which Forever's client doesn't have,
   so every character said "Log into this character once").

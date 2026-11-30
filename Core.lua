@@ -526,7 +526,51 @@ function L.SaveBook(prof, book)
 end
 
 -- Recipes this character knows that make an item, with reagents (used by Craft Upgrades)
+-- WoW Forever: one profession window with its own functions (C_TradeSkillUI) - read every learned recipe from it
+local DIFF = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
+local function ScanTradeSkillModern()
+  local T = C_TradeSkillUI
+  if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo) then return end
+  local info = (T.GetChildProfessionInfo and T.GetChildProfessionInfo()) or (T.GetBaseProfessionInfo and T.GetBaseProfessionInfo())
+  local prof = info and (info.parentProfessionName or info.professionName)
+  if (not prof or prof == "") and T.GetBaseProfessionInfo then local b = T.GetBaseProfessionInfo(); prof = b and b.professionName end
+  if not prof or prof == "" then return end
+  if T.IsTradeSkillLinked and T.IsTradeSkillLinked() then return end          -- (someone else's, linked in chat)
+  rec.crafts = rec.crafts or {}
+  local list = rec.crafts[prof] or {}
+  local book = {}
+  local catName = {}
+  for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
+    local r = T.GetRecipeInfo(id)
+    if r and r.learned and r.name then
+      local section
+      if r.categoryID and T.GetCategoryInfo then
+        if catName[r.categoryID] == nil then local c = T.GetCategoryInfo(r.categoryID); catName[r.categoryID] = c and c.name or false end
+        section = catName[r.categoryID] or nil
+      end
+      local item, link
+      if T.GetRecipeOutputItemData then
+        local ok, o = pcall(T.GetRecipeOutputItemData, id)
+        if ok and o then item = o.itemID; link = o.hyperlink end
+      end
+      local reag = {}
+      if T.GetRecipeSchematic then
+        local ok, sc = pcall(T.GetRecipeSchematic, id, false)
+        for _, slot in ipairs(ok and sc and sc.reagentSlotSchematics or {}) do
+          local rg = slot.reagents and slot.reagents[1]
+          if rg and rg.itemID then reag[#reag + 1] = { rg.itemID, slot.quantityRequired or 1 } end
+        end
+      end
+      local rlink = T.GetRecipeLink and T.GetRecipeLink(id)
+      book[#book + 1] = { r.name, rlink or link, section, DIFF[r.relativeDifficulty] or "trivial", item, reag }
+      if item then list[item] = { name = r.name, reagents = reag } end
+    end
+  end
+  rec.crafts[prof] = list
+  L.SaveBook(prof, book)
+end
 local function ScanTradeSkill()
+  if not GetTradeSkillLine then return ScanTradeSkillModern() end
   local prof = GetTradeSkillLine()
   if not prof or prof == "UNKNOWN" then return end
   rec.crafts = rec.crafts or {}
