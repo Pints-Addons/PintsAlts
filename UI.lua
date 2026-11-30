@@ -426,7 +426,7 @@ local function ShowTab(key)
     if not win.chars.built and NS.BuildCharacters then NS.BuildCharacters(win.chars); win.chars.built = true end
     win.chars:Show()
     if key == "bis" and NS.ShowSub then NS.ShowSub("bis")
-    elseif NS.CurrentSub and NS.CurrentSub() == "bis" and NS.ShowSub then NS.ShowSub("gear")
+    elseif NS.CurrentSub and (NS.CurrentSub() == "bis" or NS.CurrentSub() == "journey") and NS.ShowSub then NS.ShowSub("gear")
     elseif NS.RefreshCharacters then NS.RefreshCharacters() end
   else
     win.chars:Hide()

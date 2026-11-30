@@ -447,6 +447,17 @@ local function TipLine(tt, id)
   tt.pintsBis = id
   -- bright orange, so it stands out among the other add-ons' lines
   tt:AddLine(("|cffff8000BiS #%d of %d - %s|r  |cffffb060(%s, level %d - %s)|r"):format(rank, of, slot, spec, lvl, c.name or "?"))
+  -- where it comes from: the boss and dungeon for a drop, else the list's source (quest, crafted, vendor...)
+  local it = PintsBisData.items[id]
+  local src = it and it[1] and PintsBisData.sources[it[1]]
+  if src and src ~= "" then
+    local boss, inst = src:match("^(.-) %- (.+)$")
+    local drop = boss and not src:find("Quest") and not src:find("Crafted") and not src:find("vendor") and not src:find("Tarnished")
+      and not src:find("Exalted") and not src:find("Revered") and not src:find("Honored") and not src:find("Tier")
+    if drop and boss:find("drop") then tt:AddLine("|cffffb060Drops:|r anywhere in " .. inst, 1, 1, 1, true)
+    elseif drop then tt:AddLine("|cffffb060Drops from:|r " .. boss .. " |cffaaaaaa(" .. inst .. ")|r", 1, 1, 1, true)
+    else tt:AddLine("|cffffb060From:|r " .. src, 1, 1, 1, true) end
+  end
   tt:Show()
 end
 local TIPS = { GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true }

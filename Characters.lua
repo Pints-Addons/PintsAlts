@@ -785,8 +785,10 @@ end
 local function ShowSub(key)
   if not panes[key] then key = "gear" end
   sub = key
+  if key == "bis" or key == "journey" then PintsLedgerDB.ui.bisSub = key end
   for k, pane in pairs(panes) do pane:SetShown(k == key) end
   for k, t in pairs(page.subTabs) do t.sel:SetShown(k == key) end
+  for k, t in pairs(page.bisTabs or {}) do t.sel:SetShown(k == key) end
   NS.RefreshCharacters()
 end
 
@@ -892,11 +894,19 @@ function NS.RefreshCharacters()
   if not sel then return end
   -- sub-tabs: Guild Bank only shows once this character's guild bank has been recorded
   local hasGB, x = NS.HasGuildBank(sel), 160
+  -- on the BiS tab: its own sub-tabs (the list, and My Journey) in place of the character ones
+  local onBis = sub == "bis" or sub == "journey"
   for _, d in ipairs(page.subOrder or {}) do
     local t = page.subTabs[d[1]]
     if not t then
       -- (BiS has its own tab at the top of the window now)
+    elseif onBis then t:Hide()
     elseif d[1] ~= "guild" or hasGB then t:ClearAllPoints(); t:SetPoint("TOPLEFT", x, 0); t:Show(); x = x + 102 else t:Hide() end
+  end
+  local bx = 160
+  for _, d in ipairs(page.bisOrder or {}) do
+    local t = page.bisTabs[d[1]]
+    if onBis then t:ClearAllPoints(); t:SetPoint("TOPLEFT", bx, 0); t:Show(); bx = bx + 102 else t:Hide() end
   end
   if sub == "guild" and not hasGB then
     sub = "bags"
@@ -904,7 +914,8 @@ function NS.RefreshCharacters()
     for k, t in pairs(page.subTabs) do t.sel:SetShown(k == sub) end
   end
   if NS.Try and NS.Try.PickerFor() and (NS.Try.PickerFor() ~= sel or sub ~= "gear") then NS.Try.HidePicker() end
-  if sub == "gear" then FillGear(sel) elseif sub == "bis" then NS.Bis.Fill(sel) elseif sub == "grid" then FillGrid() elseif sub == "bags" then FillBags(sel)
+  if sub == "journey" then if _G.PintsBisJourney and PintsBisJourney.Refresh then PintsBisJourney.Refresh() end
+  elseif sub == "gear" then FillGear(sel) elseif sub == "bis" then NS.Bis.Fill(sel) elseif sub == "grid" then FillGrid() elseif sub == "bags" then FillBags(sel)
   elseif sub == "guild" then FillGuild(sel) elseif sub == "rep" then FillRep(sel) else FillSkills(sel) end
 end
 
@@ -965,5 +976,27 @@ function NS.BuildCharacters(parent)
     page.subTabs[d[1]] = t
   end
   page.subOrder = defs
+  -- the BiS tab's own sub-tabs: the list, and My Journey (Pint's BiS Journey, inside this window)
+  page.bisTabs, page.bisOrder = {}, {}
+  if panes.bis then
+    local bdefs = { { "bis", "BiS list" } }
+    if _G.PintsBisJourney and PintsBisJourney.Open then bdefs[2] = { "journey", "My Journey" } end
+    for _, d in ipairs(bdefs) do
+      local t = CreateFrame("Button", nil, page, "BackdropTemplate")
+      t:SetSize(98, 24)
+      t:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+      t:SetBackdropColor(0.15, 0.12, 0.05, 0.9); t:SetBackdropBorderColor(1, 0.82, 0, 0.6)
+      t.sel = t:CreateTexture(nil, "ARTWORK"); t.sel:SetPoint("TOPLEFT", 2, -2); t.sel:SetPoint("BOTTOMRIGHT", -2, 2); t.sel:SetColorTexture(0.25, 0.55, 1, 0.35)
+      t:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
+      t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); t.text:SetPoint("CENTER"); t.text:SetText(d[2])
+      -- (My Journey opens Pint's BiS Journey in its own window, over this one)
+      if d[1] == "journey" then t:SetScript("OnClick", function() PintsBisJourney.Open() end)
+      else t:SetScript("OnClick", function() ShowSub(d[1]) end) end
+      t:Hide()
+      page.bisTabs[d[1]] = t
+    end
+    page.bisOrder = bdefs
+  end
   ShowSub(sub)
 end

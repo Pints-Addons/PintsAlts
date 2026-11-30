@@ -68,6 +68,50 @@ local Q = {
 	[5505] = { "The Key to Scholomance", 60, "Alchemist Arbington (Chillwind Camp)", "Attuned: the Skeleton Key." },
 }
 A.Q = Q
+-- what to do at each step, written out (shown under the step on the Attune tab)
+local DESC = {
+	-- Upper Blackrock Spire: the Seal of Ascension
+	[4742] = "Vaelan stands just inside Lower Blackrock Spire. Loot an Unadorned Seal of Ascension (a drop from the Spire's "
+		.. "trash), then the three gemstones from the generals of Lower Blackrock Spire: Gemstone of Spirestone (Highlord Omokk), "
+		.. "Gemstone of Smolderthorn (Shadow Hunter Vosh'gajin) and Gemstone of Bloodaxe (War Master Voone). Bring all four to Vaelan.",
+	[4743] = "Vaelan turns them into the Unforged Seal of Ascension. Take it to Emberstrife, the black dragon in the Wyrmbog "
+		.. "(Dustwallow Marsh) - bring a group: wear him down below 10% health and use the seal on him to forge it in his "
+		.. "blood. Back to Vaelan for the Seal of Ascension - the key to Upper Blackrock Spire.",
+	-- the Shadowforge Key (Blackrock Depths)
+	[3801] = "Franclorn Forgewright's ghost lies on his tomb in the middle of Blackrock Mountain's great chain bridge. You "
+		.. "can only see him as a ghost: die nearby (falling into the lava works), run back as a spirit and talk to him. "
+		.. "He tells how he built the Shadowforge Key's hammer, Ironfel.",
+	[3802] = "In Blackrock Depths, kill Fineous Darkvire (by the Hall of Crafting) for Ironfel, then lay it on the Shrine of "
+		.. "Thaurissan nearby - out comes the Shadowforge Key, which opens the doors deeper in. Hand the quest in to "
+		.. "Franclorn (as a ghost again).",
+	-- the Scholomance key (Horde)
+	[5098] = "High Executor Derrington, at the Bulwark (the Tirisfal side of Western Plaguelands), gives you a Beacon Torch: "
+		.. "mark the four Scourge watchtowers around Andorhal by standing at each tower's base and using the torch.",
+	[838] = "Derrington sends you on to his apothecary for the next part - talk to Apothecary Dithers, also at the Bulwark.",
+	[964] = "Dithers wants 15 Skeletal Fragments, from the skeletal Scourge in and around Andorhal.",
+	[5514] = "Dithers sends the fragments to Krinkle Goodsteel in Gadgetzan (Tanaris) to make a mold for the key: bring "
+		.. "Krinkle the Imbued Skeletal Fragments, an Arcanite Bar and 15 gold for the Skeleton Key Mold.",
+	[5802] = "Krinkle wants the key cast in fire: take the mold and 2 Thorium Bars to the lava lake at the top of Fire Plume "
+		.. "Ridge (Un'Goro Crater) and use the mold there - out comes the Unfinished Skeleton Key. Back to Krinkle.",
+	[5804] = "Back at the Bulwark, Dithers needs Araj's Scarab: Araj the Summoner stands in the middle of Andorhal among his "
+		.. "guards - a group helps. Bring the scarab to Dithers.",
+	[5511] = "Hand the scarab and the unfinished key to High Executor Derrington: he finishes the Skeleton Key, which "
+		.. "opens Scholomance's door on Caer Darrow (the island in the lake in Western Plaguelands).",
+	-- the Scholomance key (Alliance)
+	[5097] = "Commander Ashlam Valorfist, at Chillwind Camp (the south end of Western Plaguelands), gives you a Beacon Torch: "
+		.. "mark the four Scourge watchtowers around Andorhal by standing at each tower's base and using the torch.",
+	[5533] = "Valorfist sends you on to his alchemist for the next part - talk to Alchemist Arbington, also at Chillwind Camp.",
+	[5537] = "Arbington wants 15 Skeletal Fragments, from the skeletal Scourge in and around Andorhal.",
+	[5538] = "Arbington sends the fragments to Krinkle Goodsteel in Gadgetzan (Tanaris) to make a mold for the key: bring "
+		.. "Krinkle the Imbued Skeletal Fragments, an Arcanite Bar and 15 gold for the Skeleton Key Mold.",
+	[5801] = "Krinkle wants the key cast in fire: take the mold and 2 Thorium Bars to the lava lake at the top of Fire Plume "
+		.. "Ridge (Un'Goro Crater) and use the mold there - out comes the Unfinished Skeleton Key. Back to Krinkle.",
+	[5803] = "Back at Chillwind Camp, Arbington needs Araj's Scarab: Araj the Summoner stands in the middle of Andorhal among "
+		.. "his guards - a group helps. Bring the scarab to Arbington.",
+	[5505] = "Hand the scarab and the unfinished key to Alchemist Arbington: he finishes the Skeleton Key, which opens "
+		.. "Scholomance's door on Caer Darrow (the island in the lake in Western Plaguelands).",
+}
+A.DESC = DESC
 A.LIST = {
 	{ key = "mc", name = "Molten Core", icon = "Interface\\Icons\\Spell_Fire_Incinerate", steps = { 7848 } },
 	{ key = "onyh", name = "Onyxia's Lair", fac = "Horde", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
@@ -81,6 +125,22 @@ A.LIST = {
 	{ key = "scholoa", name = "Scholomance key", fac = "Alliance", icon = "Interface\\Icons\\INV_Misc_Key_11", steps = { 5097, 5533, 5537, 5538, 5801, 5803, 5505 } },
 	{ key = "brd", name = "Shadowforge Key (BRD)", icon = "Interface\\Icons\\INV_Misc_Key_08", steps = { 3801, 3802 } },
 }
+-- WoW Forever: the raids aren't open there yet (Molten Core, Onyxia, Blackwing Lair, Naxxramas) - their attunements stay off
+-- the list until they are (/alts classic shows them)
+local RAIDS = { mc = true, onyh = true, onya = true, bwl = true, naxx = true }
+A.ALL = A.LIST
+function A.Shown()
+	local out = {}
+	if type(issecretvalue) ~= "function" or (PintsLedgerDB and PintsLedgerDB.showUnconfirmed) then
+		-- (Classic Era: every chain, but only your own faction's)
+		local fac = UnitFactionGroup("player")
+		for _, c in ipairs(A.ALL) do if not c.fac or c.fac == fac then out[#out + 1] = c end end
+		return out
+	end
+	local fac = UnitFactionGroup("player")
+	for _, c in ipairs(A.ALL) do if not RAIDS[c.key] and (not c.fac or c.fac == fac) then out[#out + 1] = c end end
+	return out
+end
 
 ---------------------------------------------------------------- recording (the character you're logged in on)
 local IsDone = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
@@ -167,7 +227,7 @@ local function ColName(c)
 	local col = (RAID_CLASS_COLORS or {})[c.rec.classFile or ""]
 	return ((col and ("|c" .. (col.colorStr or "ffffffff"))) or "|cffffffff") .. c.name .. "|r"
 end
-local STEPW, COLW, ROWH, NAVW = 270, 64, 20, 200
+local STEPW, COLW, ROWH, NAVW = 380, 64, 20, 200    -- (steps wide enough for what each one says)
 local CHECK, WAIT = "Interface\\RaidFrame\\ReadyCheck-Ready", "Interface\\RaidFrame\\ReadyCheck-Waiting"
 local CLASS = RAID_CLASS_COLORS or {}
 local function Chars(e)
@@ -244,7 +304,7 @@ function A.Build(parent)
 	end)
 	pick:SetScript("OnHide", function() if charMenu then charMenu:Hide() end end)
 	page.pick = pick
-	for i, e in ipairs(A.LIST) do
+	for i, e in ipairs(A.Shown()) do
 		local b = CreateFrame("Button", nil, page, "BackdropTemplate")
 		b:SetSize(NAVW, 34); b:SetPoint("TOPLEFT", 0, -32 - (i - 1) * 37)
 		b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" }); b:SetBackdropColor(1, 0.82, 0, 0.06)
@@ -260,7 +320,8 @@ function A.Build(parent)
 	end
 	page.grid = CreateFrame("Frame", nil, page)
 	page.grid:SetPoint("TOPLEFT", NAVW + 12, -46); page.grid:SetPoint("BOTTOMRIGHT", 0, 0)
-	page.none = page.grid:CreateFontString(nil, "OVERLAY", "GameFontDisable"); page.none:SetPoint("TOPLEFT", 4, -40)
+	-- (where the characters' names go, above the steps - not over the first step)
+	page.none = page.grid:CreateFontString(nil, "OVERLAY", "GameFontDisable"); page.none:SetPoint("BOTTOMLEFT", page.grid, "TOPLEFT", STEPW, -28)
 	page.hint = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); page.hint:SetPoint("BOTTOMLEFT", 2, 2); page.hint:SetWidth(NAVW)
 	page.hint:SetJustifyH("LEFT")
 	page.hint:SetText("Each character's progress is saved when you log in on it. Click a step to open it in Pint's Quest Book.")
@@ -294,6 +355,11 @@ local function StepRow(i)
 		r.num = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); r.num:SetPoint("LEFT", 2, 0); r.num:SetWidth(18); r.num:SetJustifyH("RIGHT")
 		r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.text:SetPoint("LEFT", 24, 0); r.text:SetWidth(STEPW - 28)
 		r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(false)
+		r.text:ClearAllPoints(); r.text:SetPoint("TOPLEFT", 24, -4)
+		r.num:ClearAllPoints(); r.num:SetPoint("TOPLEFT", 2, -4)
+		-- what to do, written out under the title
+		r.desc = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); r.desc:SetPoint("TOPLEFT", r.text, "BOTTOMLEFT", 0, -2)
+		r.desc:SetWidth(STEPW - 30); r.desc:SetJustifyH("LEFT"); r.desc:SetWordWrap(true); r.desc:SetTextColor(0.72, 0.68, 0.58)
 		r:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			local ids = StepIds(self.step)
@@ -391,18 +457,25 @@ function A.Refresh()
 		local step = cur.steps[i]
 		r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:SetWidth(STEPW + #chars * COLW)
 		r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0)
+		local rowH = ROWH
 		if step then
 			r.step = step; r:EnableMouse(true)
 			r.num:SetText(i .. "."); r.text:SetText(StepTitle(step))
+			local ids = StepIds(step)
+			local d = ids[1] and DESC[ids[1]]
+			if not d and ids[1] and Q[ids[1]] then d = ((Q[ids[1]][3] ~= "" and ("From " .. Q[ids[1]][3] .. ". ") or "") .. (Q[ids[1]][4] or "")) end
+			r.desc:SetText(d or ""); r.desc:SetShown(d and d ~= "" and true or false)
+			if r.desc:IsShown() then rowH = math.max(ROWH, 4 + r.text:GetStringHeight() + 2 + r.desc:GetStringHeight() + 6) end
 		else
 			r.step = nil; r:EnableMouse(false)
-			r.num:SetText(""); r.text:SetText("|cffffd100Attuned|r")
+			r.num:SetText(""); r.text:SetText("|cffffd100Attuned|r"); r.desc:Hide()
 			r.bg:SetColorTexture(1, 0.82, 0, 0.08)
 		end
+		r:SetHeight(rowH)
 		r:Show()
 		for j, c in ipairs(chars) do
 			local t = Cell(i, j)
-			t:ClearAllPoints(); t:SetPoint("CENTER", page.grid, "TOPLEFT", STEPW + (j - 1) * COLW + COLW / 2, y - ROWH / 2)
+			t:ClearAllPoints(); t:SetPoint("CENTER", page.grid, "TOPLEFT", STEPW + (j - 1) * COLW + COLW / 2, y - rowH / 2)
 			local at = c.rec.attune
 			local last, att = A.Progress(c, cur)
 			local st
@@ -415,7 +488,7 @@ function A.Refresh()
 			else t:Hide() end
 		end
 		for j = #chars + 1, #(cells[i] or {}) do cells[i][j]:Hide() end
-		y = y - ROWH
+		y = y - rowH
 	end
 	for i = total + 1, #stepRows do
 		stepRows[i]:Hide()

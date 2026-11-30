@@ -1,5 +1,15 @@
 Pint's Alts - Changelog
 
+v1.6.17
+- Item tooltips: under the "BiS #" line, where the item comes from - the boss and dungeon for a drop, otherwise the quest,
+  profession, vendor or reputation.
+- BiS tab: its own sub-tabs - "BiS list", and "My Journey" (opens Pint's BiS Journey) - in place of the
+  character ones (Character, Gear Grid, Bags, Reputation, Skills).
+- Attune: on WoW Forever the raid attunements (Molten Core, Onyxia, Blackwing Lair, Naxxramas) stay off the list until
+  the raids open (/alts classic shows them). "No level 50+ characters yet" no longer prints over the first step.
+- Attune: only your faction's Scholomance key chain, and every step of Upper Blackrock Spire, the Scholomance key and
+  the Shadowforge Key written out under it - where to go, who to kill, what to bring.
+
 v1.6.16
 - BiS: level-60 lists from Wowhead's WoW Forever guides (updated 17-29 Nov 2026) for Balance, Feral (tank and DPS) and
   Restoration Druid; Beast Mastery, Marksmanship and Survival Hunter; Arcane, Fire and Frost Mage; Holy, Protection and
