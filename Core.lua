@@ -305,8 +305,48 @@ local function NextRankNotice()
   end
 end
 
+-- WoW Forever has its own Skills window (weapon skills, Defense, Riding with their levels): find the functions behind it -
+-- any C_ table with a skill-line count and a by-index reader - so the whole list can be read the way Classic reads it
+local function FindSkillAPI()
+  for k, t in pairs(_G) do
+    if type(k) == "string" and k:find("^C_") and type(t) == "table" then
+      local num = rawget(t, "GetNumSkillLines")
+      local info = rawget(t, "GetSkillLineInfo") or rawget(t, "GetSkillLineInfoByIndex") or rawget(t, "GetSkillLineDataByIndex")
+      if type(num) == "function" and type(info) == "function" then return num, info, k end
+    end
+  end
+end
+L.FindSkillAPI = FindSkillAPI
+-- one line, whether the game hands back a table or a list of values (Classic's order: name, header, expanded, rank, temp, mod, max)
+local function SkillLine(info, i)
+  local r = { pcall(info, i) }
+  if not r[1] then return end
+  local a = r[2]
+  if type(a) == "table" then
+    return a.skillName or a.name, a.isHeader, a.skillRank or a.rank or a.skillLevel or a.currentRank,
+      a.skillMaxRank or a.maxRank or a.maxSkillLevel or a.skillMax
+  end
+  return r[2], r[3], r[5], r[8]
+end
 local function ScanSkills()
   local profs, sec, all = {}, {}, {}
+  -- (WoW Forever's own skill list, when it can be found: everything with its level - for the Skills tab. The two
+  -- professions still come from the professions list below: this one can name the same profession twice)
+  local full
+  if NO_SKILL_LIST then
+    local num, info = FindSkillAPI()
+    if num then
+      local ok, n = pcall(num)
+      full = {}
+      for i = 1, (ok and tonumber(n) or 0) do
+        local skillName, isHeader, rank, maxRank = SkillLine(info, i)
+        if type(skillName) == "string" and not (issecretvalue and issecretvalue(skillName)) then
+          full[#full + 1] = { skillName, isHeader and 1 or 0, tonumber(rank) or 0, tonumber(maxRank) or 0 }
+        end
+      end
+      if #full == 0 then full = nil end
+    end
+  end
   for i = 1, (GetNumSkillLines() or 0) do
     local skillName, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
     if skillName then all[#all + 1] = { skillName, isHeader and 1 or 0, rank or 0, maxRank or 0 } end
@@ -318,20 +358,34 @@ local function ScanSkills()
   -- WoW Forever: weapon skills aren't in the skill list; whether you know each one comes from its spell
   if NO_SKILL_LIST then
     local known = (IsPlayerSpell and function(id) return IsPlayerSpell(id) end) or IsSpellKnown
-    local WEAPONS = { { "Axes", 196 }, { "Two-Handed Axes", 197 }, { "Maces", 198 }, { "Two-Handed Maces", 199 },
-      { "Polearms", 200 }, { "Swords", 201 }, { "Two-Handed Swords", 202 }, { "Staves", 227 }, { "Bows", 264 },
-      { "Guns", 266 }, { "Daggers", 1180 }, { "Thrown", 2567 }, { "Wands", 5009 }, { "Crossbows", 5011 }, { "Fist Weapons", 15590 } }
+    -- { name, spell that teaches it, its skill line }
+    local WEAPONS = { { "Axes", 196, 44 }, { "Two-Handed Axes", 197, 172 }, { "Maces", 198, 54 }, { "Two-Handed Maces", 199, 160 },
+      { "Polearms", 200, 229 }, { "Swords", 201, 43 }, { "Two-Handed Swords", 202, 55 }, { "Staves", 227, 136 }, { "Bows", 264, 45 },
+      { "Guns", 266, 46 }, { "Daggers", 1180, 173 }, { "Thrown", 2567, 176 }, { "Wands", 5009, 228 }, { "Crossbows", 5011, 226 },
+      { "Fist Weapons", 15590, 473 } }
+    -- (the level in each, if the game will say: asked by skill line - the way it answers for professions)
+    local function level(line)
+      local T = C_TradeSkillUI
+      if not (T and T.GetProfessionInfoBySkillLineID) then return end
+      local ok, info = pcall(T.GetProfessionInfoBySkillLineID, line)
+      if ok and type(info) == "table" and type(info.skillLevel) == "number" and info.skillLevel > 0 and not (issecretvalue and issecretvalue(info.skillLevel)) then
+        return info.skillLevel, info.maxSkillLevel
+      end
+    end
     local got = {}
     for _, w in ipairs(WEAPONS) do
       local ok, k = pcall(known, w[2])
-      if ok and k and not (issecretvalue and issecretvalue(k)) then got[#got + 1] = { w[1], 0, 0, 0 } end
+      if ok and k and not (issecretvalue and issecretvalue(k)) then
+        local r, m = level(w[3])
+        got[#got + 1] = { w[1], 0, r or 0, m or 0, (not r) and 1 or nil }
+      end
     end
     if known and #got > 0 then
       all[#all + 1] = { "Weapon Skills", 1, 0, 0 }
       for _, g in ipairs(got) do all[#all + 1] = g end
     end
   end
-  rec.profs, rec.secondary, rec.skillList = profs, sec, all
+  rec.profs, rec.secondary, rec.skillList = profs, sec, full or all
   pcall(NextRankNotice)
 end
 
@@ -502,12 +556,23 @@ local function ScanTradeSkill()
 end
 
 -- Reputation as shown in the Reputation tab (collapsed headers keep their last known contents)
+-- (WoW Forever's client has no GetNumFactions / GetFactionInfo: it reads them through C_Reputation instead)
 local function ScanReps()
-  if not GetNumFactions then return end
   local list = {}
-  for i = 1, (GetNumFactions() or 0) do
-    local fname, _, standing, barMin, barMax, value, _, _, isHeader, isCollapsed, hasRep = GetFactionInfo(i)
-    if fname then list[#list + 1] = { fname, isHeader and 1 or 0, standing or 0, barMin or 0, barMax or 0, value or 0, hasRep and 1 or 0 } end
+  local CR = C_Reputation
+  if CR and CR.GetNumFactions and CR.GetFactionDataByIndex then
+    for i = 1, (CR.GetNumFactions() or 0) do
+      local d = CR.GetFactionDataByIndex(i)
+      if d and d.name then
+        list[#list + 1] = { d.name, d.isHeader and 1 or 0, d.reaction or 0, d.currentReactionThreshold or 0,
+          d.nextReactionThreshold or 0, d.currentStanding or 0, d.isHeaderWithRep and 1 or 0 }
+      end
+    end
+  elseif GetNumFactions then
+    for i = 1, (GetNumFactions() or 0) do
+      local fname, _, standing, barMin, barMax, value, _, _, isHeader, isCollapsed, hasRep = GetFactionInfo(i)
+      if fname then list[#list + 1] = { fname, isHeader and 1 or 0, standing or 0, barMin or 0, barMax or 0, value or 0, hasRep and 1 or 0 } end
+    end
   end
   if #list > 0 then rec.reps = list end
 end

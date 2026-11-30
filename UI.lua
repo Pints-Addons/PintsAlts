@@ -1048,6 +1048,19 @@ SlashCmdList.PINTSLEDGER = function(msg)
     print("|cffd4a017Pint's Alts:|r " .. (PintsLedgerDB.showUnconfirmed and "showing raid and world-drop gear not yet confirmed on WoW Forever." or "hiding raid and world-drop gear not yet confirmed on WoW Forever (/alts classic shows it)."))
     return
   end
+  if (msg or ""):lower():match("^%s*skills%s*$") then
+    -- (what the Skills tab can read on this game version)
+    local num, info, where = L.FindSkillAPI()
+    local found = {}
+    for k, t in pairs(_G) do
+      if type(k) == "string" and k:find("^C_") and type(t) == "table" then
+        for f in pairs(t) do if type(f) == "string" and f:find("Skill") then found[#found + 1] = k .. "." .. f end end
+      end
+    end
+    table.sort(found)
+    print("|cffd4a017Pint's Alts:|r skill list: " .. (where or "not found") .. ".  Skill functions: " .. (#found > 0 and table.concat(found, ", ") or "none"))
+    return
+  end
   if (msg or ""):lower():match("^%s*combat%s*$") then
     PintsLedgerDB.ui.keepInCombat = not PintsLedgerDB.ui.keepInCombat
     print("|cffd4a017Pint's Alts:|r " .. (PintsLedgerDB.ui.keepInCombat and "stays open in combat." or "closes when a fight starts."))

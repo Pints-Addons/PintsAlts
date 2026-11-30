@@ -747,6 +747,9 @@ local function FillSkills(c)
         row.bar:SetStatusBarColor(atCap and 0.8 or 0.15, atCap and 0.25 or 0.45, atCap and 0.2 or 0.85)
         row.bar.text:SetText(rank .. " / " .. max)
         row.bar:Show()
+      elseif s[5] == 1 then
+        -- (WoW Forever: the weapon is known, but the game gives add-ons no level for it)
+        row.note:SetText("|cff808080known - the game doesn't give its level here|r"); row.note:Show()
       end
       place(row)
       -- a profession ready for its next rank (or capped): where to learn it

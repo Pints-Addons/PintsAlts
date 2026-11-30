@@ -1,5 +1,11 @@
 Pint's Alts - Changelog
 
+v1.6.18
+- Characters, Reputation: works on WoW Forever (it read reputations the old way, which Forever's client doesn't have,
+  so every character said "Log into this character once").
+- Characters, Skills: on WoW Forever the whole skill list is read from the game's own Skills window - weapon skills,
+  Defense, Unarmed, Riding, armor and languages, with their levels (/alts skills shows what it reads).
+
 v1.6.17
 - Item tooltips: under the "BiS #" line, where the item comes from - the boss and dungeon for a drop, otherwise the quest,
   profession, vendor or reputation.
