@@ -348,8 +348,12 @@ function A.Build(parent)
 		b.e = e
 		nav[i] = b
 	end
-	page.grid = CreateFrame("Frame", nil, page)
-	page.grid:SetPoint("TOPLEFT", NAVW + 12, -46); page.grid:SetPoint("BOTTOMRIGHT", 0, 0)
+	-- the steps scroll (a long chain - Onyxia's - runs past the bottom of the window)
+	page.scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+	page.scroll:SetPoint("TOPLEFT", NAVW + 12, -46); page.scroll:SetPoint("BOTTOMRIGHT", -24, 2)
+	page.grid = CreateFrame("Frame", nil, page.scroll)
+	page.grid:SetSize(STEPW, 1)
+	page.scroll:SetScrollChild(page.grid)
 	-- (where the characters' names go, above the steps - not over the first step)
 	page.none = page.grid:CreateFontString(nil, "OVERLAY", "GameFontDisable"); page.none:SetPoint("BOTTOMLEFT", page.grid, "TOPLEFT", STEPW, -28)
 	page.hint = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); page.hint:SetPoint("BOTTOMLEFT", 2, 2); page.hint:SetWidth(NAVW)
@@ -462,7 +466,7 @@ function A.Refresh()
 			if (c.rec.level or 0) >= 50 or p > 0 then chars[#chars + 1] = c end
 		end
 	end
-	local room = math.max(1, math.floor((page.grid:GetWidth() - STEPW) / COLW))
+	local room = math.max(1, math.floor(((page.scroll:GetWidth() or 0) - STEPW) / COLW))
 	local more = #chars - room
 	if more > 0 then for k = #chars, room + 1, -1 do table.remove(chars, k) end end
 	page.sub:SetText(#cur.steps .. (#cur.steps == 1 and " step" or " steps") .. ". |TInterface\\RaidFrame\\ReadyCheck-Ready:12|t handed in   "
@@ -520,6 +524,9 @@ function A.Refresh()
 		for j = #chars + 1, #(cells[i] or {}) do cells[i][j]:Hide() end
 		y = y - rowH
 	end
+	page.grid:SetSize(math.max(STEPW + #chars * COLW, 1), math.max(-y + 4, 1))
+	-- (a different chain starts at its top)
+	if page.shownKey ~= cur.key then page.shownKey = cur.key; page.scroll:SetVerticalScroll(0) end
 	for i = total + 1, #stepRows do
 		stepRows[i]:Hide()
 		for _, t in ipairs(cells[i] or {}) do t:Hide() end
