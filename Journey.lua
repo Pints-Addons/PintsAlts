@@ -771,18 +771,33 @@ function BJ.EnchantLines(spec, slot)
 	Gap(6)
 end
 
--- a quest step's line: tick, title, who gives it
-local MARK = { done = "|cff1a661av|r", ready = "|cffb08000!|r", log = "|cff8c1a0d>|r", todo = "|cff8a7a60o|r" }
+-- a quest step's line: tick, title, who gives it. Steps done have a check mark on green; the step you're on (the first
+-- not done yet) is on yellow; the rest are left plain
+local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t"
+local MARK = { done = CHECK, ready = "|cffb08000!|r", log = "|cff8c1a0d>|r", todo = "|cff8a7a60o|r" }
+local function Shade(l, r, g, b, a)
+	if not l.bg then
+		l.bg = l:CreateTexture(nil, "BACKGROUND")
+		l.bg:SetPoint("TOPLEFT", -4, 1); l.bg:SetPoint("BOTTOMRIGHT", 0, -1)
+	end
+	l.bg:SetColorTexture(r, g, b, a); l.bg:Show()
+end
 local function QuestSteps(qid, indent)
 	local steps = Chain(qid)
+	local sts, lastDone = {}, 0
+	for i, q in ipairs(steps) do sts[i] = QStatus(q); if sts[i] == "done" then lastDone = i end end
+	-- (a later step handed in means the ones before it were too, even if the game doesn't say so)
+	for i = 1, lastDone do sts[i] = "done" end
+	local current = lastDone < #steps and lastDone + 1 or nil
 	for i, q in ipairs(steps) do
 		local title, _, _, giver, zone, x, y = QInfo(q)
-		local st = QStatus(q)
+		local st = sts[i]
 		local spot = (x and y) and (" (%.1f, %.1f)"):format(x, y) or ""
 		local where = giver and ("  " .. Hex(INK_FAINT) .. "- " .. giver .. (zone and (", " .. zone .. spot) or "") .. "|r") or ""
-		local tag = (st == "done" and (Hex(INK_FAINT) .. " (done)|r")) or (st == "ready" and (Hex(RUBRIC) .. " (ready to hand in)|r"))
-			or (st == "log" and (Hex(RUBRIC) .. " (in your log)|r")) or ""
-		Line(("%s %d. %s%s%s"):format(MARK[st] or MARK.todo, i, title, tag, where), F_BODY, indent)
+		local tag = (st == "ready" and (Hex(RUBRIC) .. " (ready to hand in)|r")) or (st == "log" and (Hex(RUBRIC) .. " (in your log)|r")) or ""
+		local l = Line(("%s %d. %s%s%s"):format(MARK[st] or MARK.todo, i, title, tag, where), F_BODY, indent)
+		if st == "done" then Shade(l, 0.35, 0.75, 0.25, 0.35)
+		elseif i == current then Shade(l, 1, 0.82, 0.1, 0.45) end
 	end
 	return #steps
 end
