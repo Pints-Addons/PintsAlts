@@ -1,5 +1,14 @@
 Pint's Alts - Changelog
 
+v1.6.22
+- Attune, WoW Forever: the Horde Onyxia chain starts with Blood and Thunder - Warlord Goretooth's new quest in Kargath, which
+  comes before his Warlord's Command. Its note says how Warlord's Command starts there: from the dialogue option "What
+  roles?" Goretooth gives you his written command - read it in your bags.
+- My Journey: a third tab along the bottom, By instance - pick a dungeon and see every top-five piece of your list that
+  drops there, slot by slot, with its rank, the boss, and whether you have it or it's your target. Blackrock Spire is
+  split into Lower and Upper (on By source too); trash and zone drops show under both halves (and every wing of
+  Stratholme or Dire Maul).
+
 v1.6.21
 - My Journey (/bis): auction prices for materials and bind-on-equip pieces now come from Auctionator or TradeSkillMaster
   too, so you don't need Pint's Professions or Pint's Auctions to see them. Pint's own prices are used first when you have

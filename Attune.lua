@@ -48,6 +48,7 @@ local Q = {
 	[4322] = { "Jail Break!", 58, "Marshal Windsor (Blackrock Depths)", "Escort Marshal Windsor out of the Detention Block." },
 	[6402] = { "Stormwind Rendezvous", 60, "Marshal Maxwell (Burning Steppes)", "" },
 	-- Onyxia's Lair: Horde (the Blood of the Black Dragon Champion)
+	[98325] = { "Blood and Thunder", 55, "Warlord Goretooth (Kargath, Badlands)", "WoW Forever: talk it through with Goretooth (choose \"What roles?\"). He gives you Warlord Goretooth's Command - read it in your bags to start the next step." },
 	[4903] = { "Warlord's Command", 55, "Warlord Goretooth (Kargath, Badlands)", "Kill Highlord Omokk, War Master Voone and Overlord Wyrmthalak in Lower Blackrock Spire; bring the Important Blackrock Documents." },
 	[4941] = { "Eitrigg's Wisdom", 55, "Warlord Goretooth (Kargath, Badlands)", "Speak with Eitrigg in Orgrimmar, then Thrall." },
 	[4974] = { "For The Horde!", 60, "Thrall (Orgrimmar)", "Bring Thrall the head of Rend Blackhand (Upper Blackrock Spire)." },
@@ -159,6 +160,8 @@ A.LIST = {
 -- (Onyxia's attunement shows there too: much of the chain is dungeon quests, worth tracking before the raid opens)
 local RAIDS = { mc = true, bwl = true, naxx = true }
 A.ALL = A.LIST
+-- WoW Forever: Goretooth's Blood and Thunder comes first in the Horde Onyxia chain
+if type(issecretvalue) == "function" then for _, c in ipairs(A.LIST) do if c.key == "onyh" then table.insert(c.steps, 1, 98325) end end end
 function A.Shown()
 	local out = {}
 	if type(issecretvalue) ~= "function" or (PintsLedgerDB and PintsLedgerDB.showUnconfirmed) then

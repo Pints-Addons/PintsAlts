@@ -439,7 +439,7 @@ end
 ---------------------------------------------------------------- the window: a book, slots on the left page, the journey on the right
 local W, H, PAGE_W = 1300, 820, 590       -- (a big book)
 local win, rows, lines, sel = nil, {}, {}, nil
-local mode = "slot"          -- "slot" or "source" (the tabs along the bottom)
+local mode = "slot"          -- "slot", "source" or "instance" (the tabs along the bottom)
 local function Spec()
 	local list = SpecsForClass()
 	local key = (UnitName("player") or "") .. "-" .. (GetRealmName() or "")
@@ -547,10 +547,11 @@ local function Build()
 	win.left, win.right = Page(true), Page(false)
 	-- tabs along the bottom of the cover: by slot, or grouped by where the pieces come from
 	win.tabs = {}
-	for i, t in ipairs({ { "slot", "By slot" }, { "source", "By source - dungeons, reputation, quests" } }) do
+	for i, t in ipairs({ { "slot", "By slot", 110 }, { "source", "By source - dungeons, reputation, quests", 280 },
+		{ "instance", "By instance - what drops in each dungeon", 280 } }) do
 		local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-		b:SetSize(i == 1 and 110 or 280, 24); b:SetText(t[2]); b.mode = t[1]
-		if i == 1 then b:SetPoint("BOTTOMLEFT", 52, 18) else b:SetPoint("LEFT", win.tabs[1], "RIGHT", 8, 0) end
+		b:SetSize(t[3], 24); b:SetText(t[2]); b.mode = t[1]
+		if i == 1 then b:SetPoint("BOTTOMLEFT", 52, 18) else b:SetPoint("LEFT", win.tabs[i - 1], "RIGHT", 8, 0) end
 		b:SetScript("OnClick", function(self) mode = self.mode; BJ.Refresh() end)
 		win.tabs[i] = b
 	end
@@ -928,8 +929,17 @@ for _, b in ipairs({ "Tendris Warpwood", "Illyanna Ravenoak", "Magister Kalendri
 	"Lord Hel'nurath" }) do WING[b] = "Dire Maul West" end
 for _, b in ipairs({ "Guard Mol'dar", "Guard Slip'kik", "Guard Fengus", "Stomper Kreeg", "Captain Kromcrush", "Cho'Rush the Observer",
 	"King Gordok", "Mizzle the Crafty", "Tribute Cache", "Gordok Tribute" }) do WING[b] = "Dire Maul North" end
+-- Blackrock Spire: the lower and upper halves (run as two separate dungeons)
+for _, b in ipairs({ "Highlord Omokk", "Shadow Hunter Vosh'gajin", "War Master Voone", "Mother Smolderweb", "Urok Doomhowl",
+	"Quartermaster Zigris", "Gizrul the Slavener", "Halycon", "Overlord Wyrmthalak", "Spirestone Butcher", "Spirestone Battle Lord",
+	"Spirestone Lord Magus", "Crystal Fang", "Ghok Bashguud", "Bannok Grimaxe", "Burning Felguard" }) do WING[b] = "Lower Blackrock Spire" end
+for _, b in ipairs({ "Pyroguard Emberseer", "Solakar Flamewreath", "Goraluk Anvilcrack", "Jed Runewatcher", "Gyth",
+	"Warchief Rend Blackhand", "The Beast", "General Drakkisath", "Lord Valthalak", "Mor Grayhoof" }) do WING[b] = "Upper Blackrock Spire" end
 local function Wing(boss, inst)
+	if inst == "Blackrock Spire: Upper" then return "Upper Blackrock Spire" end
+	if inst == "Blackrock Spire: Lower" then return "Lower Blackrock Spire" end
 	for name, w in pairs(WING) do if boss and boss:find(name, 1, true) and w:find(inst, 1, true) then return w end end
+	if inst == "Blackrock Spire" then return "Blackrock Spire (either half)" end
 	if inst == "Stratholme" or inst == "Dire Maul" then
 		-- (trash and zone drops, and quests named for a wing)
 		if boss and (boss:find("East") or boss:find("West") or boss:find("North")) then return inst .. " " .. boss:match("(%a+)$") end
@@ -981,7 +991,7 @@ local function GroupRow(i)
 	r.n = r:CreateFontString(nil, "OVERLAY"); r.n:SetFontObject(F_SMALL); r.n:SetPoint("RIGHT", -6, 0); r.n:SetTextColor(INK_FAINT[1], INK_FAINT[2], INK_FAINT[3])
 	r.sel = r:CreateTexture(nil, "BACKGROUND"); r.sel:SetAllPoints(); r.sel:SetColorTexture(0.55, 0.35, 0.10, 0.18); r.sel:Hide()
 	local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(0.55, 0.35, 0.10, 0.12)
-	r:SetScript("OnClick", function(self) BJ.group = self.key; BJ.Refresh() end)
+	r:SetScript("OnClick", function(self) if mode == "instance" then BJ.inst = self.key else BJ.group = self.key end; BJ.Refresh() end)
 	grows[i] = r
 	return r
 end
@@ -1110,6 +1120,71 @@ function BJ.Refresh()
 		local twin = sel:match("[12]$") and (sel:sub(1, -2) .. (sel:sub(-1) == "1" and "2" or "1"))
 		local tother = twin and Target(spec, twin, L[LK(sel)])
 		for rank, id in ipairs(L[LK(sel)] or {}) do Card(rank, id, sel, spec, id == tid, id == tother and SlotLabel(twin)) end
+	elseif mode == "instance" then
+		-- by instance: every top-five piece of every slot that drops in a dungeon, grouped by dungeon (a piece from "any
+		-- wing" or "either half" shows under each of them)
+		for _, r in ipairs(rows) do r:Hide() end
+		local SPLIT = { ["Stratholme (any wing)"] = { "Stratholme Live", "Stratholme Dead" },
+			["Dire Maul (any wing)"] = { "Dire Maul East", "Dire Maul West", "Dire Maul North" },
+			["Blackrock Spire (either half)"] = { "Lower Blackrock Spire", "Upper Blackrock Spire" } }
+		local groups, order, seenKey = {}, {}, {}
+		for _, s in ipairs(SLOTS) do
+			local key = LK(s[1])
+			local ids = L[key]
+			if ids and not seenKey[key] then
+				seenKey[key] = true
+				local label = (key == "finger" and "Rings") or (key == "trinket" and "Trinkets") or s[2]
+				for rk = 1, math.min(5, #ids) do
+					local id = ids[rk]
+					local g = GroupOf(id, s[1])
+					local inst = g:match("^Dungeon: (.+)$")
+					if inst then
+						for _, where in ipairs(SPLIT[inst] or { inst }) do
+							if not groups[where] then groups[where] = {}; order[#order + 1] = where end
+							table.insert(groups[where], { id = id, slot = s[1], label = label, rank = rk, key = key, anyWing = SPLIT[inst] and inst })
+						end
+					end
+				end
+			end
+		end
+		table.sort(order)
+		if not BJ.inst or not groups[BJ.inst] then BJ.inst = order[1] end
+		for i, g in ipairs(order) do
+			local r = GroupRow(i)
+			local nOwn = 0
+			for _, e in ipairs(groups[g]) do if Have(e.id) then nOwn = nOwn + 1 end end
+			r.key = g; r.name:SetText(g)
+			r.n:SetText(#groups[g] .. (nOwn > 0 and (" (" .. nOwn .. " owned)") or ""))
+			r:ClearAllPoints(); r:SetPoint("TOPLEFT", 20, -58 - (i - 1) * 27); r.sel:SetShown(g == BJ.inst); r:Show()
+		end
+		for i = #order + 1, #grows do grows[i]:Hide() end
+		if not BJ.inst then
+			Line("None of this list's top five pieces drop in a dungeon.", F_SMALL, 0, nil, INK_FAINT)
+		else
+			Line(BJ.inst, F_HEAD, 0, nil, INK)
+			Line("Every top-five piece of your list that drops here, slot by slot - the number is its rank in that slot's list.", F_SMALL, 0, nil, INK_FAINT)
+			Gap(6)
+			local lastLabel
+			for _, e in ipairs(groups[BJ.inst]) do
+				if e.label ~= lastLabel then
+					lastLabel = e.label
+					Gap(4)
+					Line(Hex(RUBRIC) .. e.label .. "|r", F_SMALL, 0)
+				end
+				-- yours already / your target for the slot (either ring or trinket)
+				local tgt = false
+				for _, s2 in ipairs(SLOTS) do if LK(s2[1]) == e.key and Target(spec, s2[1], L[e.key]) == e.id then tgt = true end end
+				local src = SrcOf(e.id)
+				local boss = src:match("^(.-) %- ") or src
+				local notes = {}
+				if Have(e.id) then notes[#notes + 1] = "|cff1a661ayou have it|r" end
+				if tgt then notes[#notes + 1] = Hex(GREEN_INK) .. "your target|r" end
+				if e.anyWing then notes[#notes + 1] = Hex(INK_FAINT) .. "(" .. e.anyWing:gsub(" %(.-%)$", "") .. ", " .. e.anyWing:match("%((.-)%)") .. ")|r" end
+				local l = Line(("%d. %s%s|r  %s- %s|r%s"):format(e.rank, QualityHex(e.id), NameOf(e.id), Hex(INK_FAINT), boss,
+					#notes > 0 and ("  " .. table.concat(notes, "  ")) or ""), F_BODY, 14, e.id)
+				if Have(e.id) then Shade(l, 0.35, 0.75, 0.25, 0.30) elseif tgt then Shade(l, 1, 0.82, 0.1, 0.35) end
+			end
+		end
 	else
 		-- by source: your targets (and the second ring and trinket) grouped by where they come from
 		for _, r in ipairs(rows) do r:Hide() end
