@@ -5,7 +5,7 @@ v1.6.21
   too, so you don't need Pint's Professions or Pint's Auctions to see them. Pint's own prices are used first when you have
   them, then Auctionator, then TSM.
 - My Journey: in a piece's quest journey, steps you've done have a check mark and are shaded green, and the step you're
-  on is shaded yellow.
+  on is shaded yellow. Hover a step for what the quest asks, its level and rewards (from Pint's Quest Book).
 - Attune: the steps scroll, so a long chain (Onyxia's Lair) no longer runs past the bottom of the window.
 
 v1.6.20

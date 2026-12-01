@@ -622,6 +622,7 @@ local function Line(text, font, indent, item, color, onClick)
 		l = CreateFrame("Button", nil, win.body)
 		l.fs = l:CreateFontString(nil, "OVERLAY"); l.fs:SetPoint("TOPLEFT"); l.fs:SetJustifyH("LEFT"); l.fs:SetSpacing(1)
 		l:SetScript("OnEnter", function(self)
+			if self.qid then BJ.QuestTip(self, self.qid) return end
 			if not self.item then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			if self.item < 0 then GameTooltip:SetSpellByID(-self.item) else GameTooltip:SetItemByID(self.item) end     -- (negative: a spell)
@@ -635,7 +636,7 @@ local function Line(text, font, indent, item, color, onClick)
 	l.fs:SetTextColor(c[1], c[2], c[3])
 	l.fs:SetWidth(win.body:GetWidth() - (indent or 0))
 	l.fs:SetText(text)
-	l.item = item
+	l.item = item; l.qid = nil
 	if l.bg then l.bg:Hide() end
 	l:SetScript("OnClick", onClick)
 	l:ClearAllPoints(); l:SetPoint("TOPLEFT", win.body, "TOPLEFT", indent or 0, -win.body.y)
@@ -782,6 +783,25 @@ local function Shade(l, r, g, b, a)
 	end
 	l.bg:SetColorTexture(r, g, b, a); l.bg:Show()
 end
+-- hovering a step: what the quest is (Pint's Quest Book's own quest tooltip when it's on; else what's known here)
+function BJ.QuestTip(owner, qid)
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	local QB = _G.PintsQuestBook
+	if not (QB and QB.QuestTooltip and QB.QuestTooltip(GameTooltip, qid)) then
+		local title, _, _, giver, zone, x, y = QInfo(qid)
+		GameTooltip:AddLine(title, 1, 0.82, 0)
+		if giver then GameTooltip:AddLine("From " .. giver .. (zone and (", " .. zone) or "") .. ((x and y) and (" (%.1f, %.1f)"):format(x, y) or ""), 1, 1, 1, true) end
+		-- in your quest log: its objectives from the game
+		local idx = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(qid)
+		if idx and C_QuestLog.GetQuestObjectives then
+			for _, o in ipairs(C_QuestLog.GetQuestObjectives(qid) or {}) do
+				if o.text and o.text ~= "" then GameTooltip:AddLine("  " .. o.text, o.finished and 0.5 or 0.9, o.finished and 0.5 or 0.9, o.finished and 0.5 or 0.9, true) end
+			end
+		end
+		GameTooltip:AddLine("Turn on Pint's Quest Book for the full quest: what it asks and its rewards.", 0.5, 0.5, 0.5, true)
+	end
+	GameTooltip:Show()
+end
 local function QuestSteps(qid, indent)
 	local steps = Chain(qid)
 	local sts, lastDone = {}, 0
@@ -796,6 +816,7 @@ local function QuestSteps(qid, indent)
 		local where = giver and ("  " .. Hex(INK_FAINT) .. "- " .. giver .. (zone and (", " .. zone .. spot) or "") .. "|r") or ""
 		local tag = (st == "ready" and (Hex(RUBRIC) .. " (ready to hand in)|r")) or (st == "log" and (Hex(RUBRIC) .. " (in your log)|r")) or ""
 		local l = Line(("%s %d. %s%s%s"):format(MARK[st] or MARK.todo, i, title, tag, where), F_BODY, indent)
+		l.qid = q
 		if st == "done" then Shade(l, 0.35, 0.75, 0.25, 0.35)
 		elseif i == current then Shade(l, 1, 0.82, 0.1, 0.45) end
 	end
