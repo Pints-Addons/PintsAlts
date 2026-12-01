@@ -352,10 +352,38 @@ BJ.ScanVendor = ScanVendor
 
 ---------------------------------------------------------------- crafting (Pint's Professions) and prices (Pint's Auctions)
 local function PP() return _G.PintsProfessions end
+-- auction prices from whichever auction add-on you use: Pint's Professions / Pint's Auctions, Auctionator, or TSM
+local function OtherAH(id)
+	local PA = _G.PintsAuctions
+	if PA and PA.Price then
+		local ok, m, t = pcall(PA.Price, id)
+		if ok and m and m > 0 and (not t or time() - t <= 7 * 86400) then return m end
+	end
+	local A = _G.Auctionator and _G.Auctionator.API and _G.Auctionator.API.v1
+	if A and A.GetAuctionPriceByItemID then
+		local ok, v = pcall(A.GetAuctionPriceByItemID, "PintsAlts", id)
+		if ok and type(v) == "number" and v > 0 then return v end
+	end
+	local T = _G.TSM_API
+	if T and T.GetCustomPriceValue then
+		for _, src in ipairs({ "dbminbuyout", "dbmarket" }) do
+			local ok, v = pcall(T.GetCustomPriceValue, src, "i:" .. id)
+			if ok and type(v) == "number" and v > 0 then return v end
+		end
+	end
+end
+-- any auction price source at all? (else the "no auction scan yet" hint)
+function BJ.HasPrices()
+	if PintsAuctionsDB and PintsAuctionsDB.lastAll then return true end
+	local A = _G.Auctionator and _G.Auctionator.API and _G.Auctionator.API.v1
+	return (A and A.GetAuctionPriceByItemID or (_G.TSM_API and _G.TSM_API.GetCustomPriceValue)) and true or false
+end
 local function Price(id)
 	local P = PP()
 	local p = P and P.Lowest and P.Lowest(id)
 	if p and p > 0 then return p, "auction" end
+	p = OtherAH(id)
+	if p then return p, "auction" end
 	local v = P and P.VendorBuy and P.VendorBuy(id)
 	if v and v > 0 then return v, "vendor" end
 end
@@ -828,7 +856,7 @@ local function Card(rank, id, slot, spec, isTarget, otherSlot)
 			if p then total = total + p * n else missing = true end
 			Line(("%d x %s  %s%s|r"):format(n, NameOf(rid), Hex(INK_FAINT), p and (Money(p * n) .. " " .. how) or "no price yet"), F_SMALL, 30, rid)
 		end
-		local t = (PintsAuctionsDB and PintsAuctionsDB.lastAll) and "" or " - no full auction scan yet"
+		local t = BJ.HasPrices() and "" or " - no auction scan yet (Pint's Auctions, Auctionator or TSM)"
 		Line(("Materials: %s%s%s"):format(Money(total), missing and " + the unpriced ones" or "", t), F_SMALL, 30, nil, INK_SOFT)
 		local who = Crafters(r[1], sp)
 		if #who > 0 then Line("|cff1a661aYour crafters:|r " .. table.concat(who, ", "), F_SMALL, 30) end

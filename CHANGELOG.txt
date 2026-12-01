@@ -1,5 +1,10 @@
 Pint's Alts - Changelog
 
+v1.6.21
+- My Journey (/bis): auction prices for materials and bind-on-equip pieces now come from Auctionator or TradeSkillMaster
+  too, so you don't need Pint's Professions or Pint's Auctions to see them. Pint's own prices are used first when you have
+  them, then Auctionator, then TSM.
+
 v1.6.20
 - Attune: Onyxia's Lair - the Horde chain (Warlord's Command to Blood of the Black Dragon Champion) and the Alliance
   chain (Dragonkin Menace to the Drakefire Amulet), each step with who starts it and what to do. Shown on WoW Forever too.
