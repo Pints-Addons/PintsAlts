@@ -193,13 +193,23 @@ local function QInfo(qid)
 	local W, D = QW(), QD()
 	local n = W and W.new and W.new[qid]
 	local q = D and D.quests and D.quests[qid]
-	local title = (n and n[1]) or (q and q[1]) or (W and W.fix and W.fix[qid] and W.fix[qid][3]) or ("quest " .. qid)
+	local title = (n and n[1]) or (q and q[1]) or (W and W.fix and W.fix[qid] and type(W.fix[qid][3]) == "string" and W.fix[qid][3] ~= "" and W.fix[qid][3])
+	-- (a quest the lists have no name for - one WoW Forever added or renumbered: the game's own name for it, asked for once)
+	if not title and C_QuestLog and C_QuestLog.GetTitleForQuestID then
+		local ok, t = pcall(C_QuestLog.GetTitleForQuestID, qid)
+		if ok and type(t) == "string" and t ~= "" and not Secret(t) then title = t
+		elseif C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, qid) end
+	end
+	title = title or ("quest " .. qid)
 	local faction = (n and n[4]) or (q and q[5]) or 0
 	local classes = (n and n[6]) or (q and q[6]) or 0
 	local giver, zone, x, y
 	local g = W and W.giv and W.giv[qid]
 	if g then giver, zone, x, y = g[1], g[2], g[3], g[4] end
 	if not giver and q and q[13] and D.names then giver = D.names[q[13]] end
+	-- (dungeon quests checked on Wowhead: who gives it)
+	local dq = W and W.dq and W.dq[qid]
+	if not giver and dq and type(dq[4]) == "string" and dq[4] ~= "" then giver = dq[4] end
 	-- (Classic's quests keep the giver's world spot: Pint's Quest Book turns it into the zone and map position)
 	if not zone and q and q[18] and q[18] >= 0 and q[19] and _G.PintsQuestBook and PintsQuestBook.Locate then
 		local ok, zn, _, mx, my = pcall(PintsQuestBook.Locate, q[18], q[19], q[20])
@@ -242,6 +252,9 @@ local function Prev(qid)
 	local W, D = QW(), QD()
 	local p = W and W.chain and W.chain[qid]
 	if p then return MineQ(p) end
+	-- (WoW Forever's dungeon quests: the step before, from each quest's Wowhead page)
+	local dq = W and W.dq and W.dq[qid]
+	if dq and (dq[1] or 0) > 0 then return MineQ(dq[1]) end
 	local q = D and D.quests and D.quests[qid]
 	if q and q[7] and q[7] > 0 then return MineQ(q[7]) end
 end
@@ -286,10 +299,12 @@ local function ReadLog()
 end
 local function QStatus(qid)
 	if logState[qid] then return logState[qid] end
-	local title = QInfo(qid)
-	if logState[title] then return logState[title] end
+	-- handed in comes before the match by name: two steps can share a name (Of Love and Family, parts 1 and 2), and the
+	-- one in your log made the one you'd finished look "in your log" too
 	local ok, done = pcall(function() return C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(qid) end)
 	if ok and done then return "done" end
+	local title = QInfo(qid)
+	if logState[title] then return logState[title] end
 	return "todo"
 end
 
@@ -949,6 +964,17 @@ local function Wing(boss, inst)
 end
 BJ.Wing = Wing
 
+-- battleground reputation quartermasters (their pieces come from reputation, not a boss)
+local QUARTERMASTER = { ["Kelm Hargunth"] = "Warsong Outriders", ["Illiyana Moonblaze"] = "Silverwing Sentinels",
+	["Grunnda Wolfheart"] = "Frostwolf Clan", ["Thanthaldis Snowgleam"] = "Stormpike Guard" }
+-- zones out in the world: a name before one of these is a rare or named mob, not a dungeon boss
+local OPEN_WORLD = {}
+for _, z in ipairs({ "Alterac Mountains", "Arathi Highlands", "Ashenvale", "Azshara", "Darkshore", "Duskwood", "Durotar", "Feralas",
+	"Hillsbrad Foothills", "Loch Modan", "Mulgore", "Redridge Mountains", "Silithus", "Silverpine Forest", "Stonetalon Mountains",
+	"Stranglethorn Vale", "Swamp of Sorrows", "Tanaris", "The Barrens", "The Hinterlands", "Un'Goro Crater", "Western Plaguelands",
+	"Westfall", "Wetlands", "Winterspring", "Badlands", "Burning Steppes", "Searing Gorge", "Eastern Plaguelands", "Felwood",
+	"Dustwallow Marsh", "Desolace", "Thousand Needles", "Moonglade", "Blasted Lands", "Deadwind Pass", "Elwynn Forest",
+	"Dun Morogh", "Teldrassil", "Tirisfal Glades", "Mount Hyjal", "Rare Spawn", "Rare Spawn (Horde)", "Rare Spawn (Alliance)" }) do OPEN_WORLD[z] = true end
 -- which group a piece falls in on the "By source" tab: a dungeon, a reputation, a questing zone, a profession...
 local function GroupOf(id, slot)
 	local src = SrcOf(id)
@@ -976,7 +1002,17 @@ local function GroupOf(id, slot)
 	end
 	if src:find("World drop") then return "World drop / auction house" end
 	local boss, inst = src:match("^(.-) %- (.+)$")
-	if inst then return "Dungeon: " .. Wing(boss, inst) end
+	if inst then
+		-- not every "who - where" is a dungeon: battleground quartermasters, honor and other vendors, and named mobs
+		-- out in the world (the Barrens' Kelm Hargunth is the Warsong Outriders' quartermaster, not a dungeon boss)
+		if QUARTERMASTER[boss] then return "Reputation: " .. QUARTERMASTER[boss] end
+		if inst == "Honor vendor" or boss == "PvP" then return "Vendor: honor (PvP)" end
+		local vz = inst:match("^Vendor,? ?(.*)$")
+		if vz then return "Vendor: " .. ((vz ~= "" and vz) or (boss ~= "Multiple Vendors" and boss) or "various") end
+		local zone = inst:gsub(" %(.-%)$", "")
+		if OPEN_WORLD[zone] then return "Out in the world: " .. zone end
+		return "Dungeon: " .. Wing(boss, inst)
+	end
 	return "Other"
 end
 
@@ -1007,6 +1043,8 @@ function BJ.ShortSource(id, slot)
 		return "drop, " .. where
 	end
 	if g:find("^Crafted: ") then return g:gsub("^Crafted: ", "") end
+	if g:find("^Out in the world: ") then return (boss and (boss .. ", ") or "") .. g:gsub("^Out in the world: ", "") end
+	if g:find("^Vendor: ") then return (boss and not boss:find("^Multiple") and boss ~= "PvP" and (boss .. ", ") or "") .. "vendor" end
 	if g == "Tier 0.5 quests" then return "Tier 0.5 quests" end
 	if g:find("^Questing: ") then return "quest, " .. g:gsub("^Questing: ", "") end
 	if g:find("^Vendor: Pix") then return "Pix Xizzix, Undermine Reals" end
@@ -1253,7 +1291,7 @@ end
 
 ---------------------------------------------------------------- events
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "ADDON_LOADED", "GET_ITEM_INFO_RECEIVED", "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW" }) do
+for _, e in ipairs({ "ADDON_LOADED", "GET_ITEM_INFO_RECEIVED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW" }) do
 	pcall(ev.RegisterEvent, ev, e)
 end
 local queued

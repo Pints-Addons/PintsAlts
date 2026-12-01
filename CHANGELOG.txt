@@ -1,5 +1,14 @@
 Pint's Alts - Changelog
 
+v1.6.23
+- My Journey: of two quest steps with the same name (Of Love and Family), the one you've handed in shows as done - both
+  showed as "in your log" while you had the second.
+- My Journey, By source and By instance: battleground quartermasters (Kelm Hargunth in the Barrens, Illiyana Moonblaze
+  in Ashenvale), honor and other vendors, and named mobs out in the world no longer show up as dungeons - they're under
+  their reputation, Vendor, or Out in the world.
+- My Journey, WoW Forever: dungeon quest chains include every step (Penelope's Rose: Doctor Theolen Krastinov first),
+  and a quest the lists have no name for shows the game's own name instead of "quest 5383".
+
 v1.6.22
 - Attune, WoW Forever: the Horde Onyxia chain starts with Blood and Thunder - Warlord Goretooth's new quest in Kargath, which
   comes before his Warlord's Command. Its note says how Warlord's Command starts there: from the dialogue option "What
