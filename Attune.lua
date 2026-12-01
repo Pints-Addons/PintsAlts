@@ -47,8 +47,37 @@ local Q = {
 	[4282] = { "A Shred of Hope", 58, "Marshal Windsor (Blackrock Depths)", "Lost information from General Angerforge and Golem Lord Argelmach." },
 	[4322] = { "Jail Break!", 58, "Marshal Windsor (Blackrock Depths)", "Escort Marshal Windsor out of the Detention Block." },
 	[6402] = { "Stormwind Rendezvous", 60, "Marshal Maxwell (Burning Steppes)", "" },
-	[6403] = { "The Great Masquerade", 60, "Reginald Windsor (Stormwind)", "" },
-	[6501] = { "The Dragon's Eye", 60, "Highlord Bolvar Fordragon (Stormwind)", "" },
+	-- Onyxia's Lair: Horde (the Blood of the Black Dragon Champion)
+	[4903] = { "Warlord's Command", 55, "Warlord Goretooth (Kargath, Badlands)", "Kill Highlord Omokk, War Master Voone and Overlord Wyrmthalak in Lower Blackrock Spire; bring the Important Blackrock Documents." },
+	[4941] = { "Eitrigg's Wisdom", 55, "Warlord Goretooth (Kargath, Badlands)", "Speak with Eitrigg in Orgrimmar, then Thrall." },
+	[4974] = { "For The Horde!", 60, "Thrall (Orgrimmar)", "Bring Thrall the head of Rend Blackhand (Upper Blackrock Spire)." },
+	[6566] = { "What the Wind Carries", 60, "Thrall (Orgrimmar)", "Listen to Thrall's story." },
+	[6567] = { "The Champion of the Horde", 60, "Thrall (Orgrimmar)", "Find Rexxar, who wanders the road through Desolace." },
+	[6568] = { "The Testament of Rexxar", 60, "Rexxar (Desolace)", "Take Rexxar's testament to Myranda the Hag (Western Plaguelands)." },
+	[6569] = { "Oculus Illusions", 60, "Myranda the Hag (Western Plaguelands)", "Bring her 20 Black Dragonspawn Eyes (Upper Blackrock Spire)." },
+	[6570] = { "Emberstrife", 60, "Myranda the Hag (Western Plaguelands)", "Wear the Amulet of Draconic Subversion and speak with Emberstrife in the Wyrmbog (Dustwallow Marsh)." },
+	[6582] = { "The Test of Skulls, Scryer", 60, "Emberstrife (Dustwallow Marsh)", "Scryer's skull - Winterspring (Mazthoril)." },
+	[6583] = { "The Test of Skulls, Somnus", 60, "Emberstrife (Dustwallow Marsh)", "Somnus' skull - the Swamp of Sorrows." },
+	[6584] = { "The Test of Skulls, Chronalis", 60, "Emberstrife (Dustwallow Marsh)", "Chronalis' skull - Tanaris (Caverns of Time entrance)." },
+	[6585] = { "The Test of Skulls, Axtroz", 60, "Emberstrife (Dustwallow Marsh)", "Axtroz's skull - the Wetlands (Grim Batol)." },
+	[6601] = { "Ascension", 60, "Emberstrife (Dustwallow Marsh)", "Back to Rexxar in Desolace." },
+	[6602] = { "Blood of the Black Dragon Champion", 60, "Rexxar (Desolace)", "Kill General Drakkisath in Upper Blackrock Spire. Attuned: the Drakefire Amulet." },
+	-- Onyxia's Lair: Alliance (the Great Masquerade)
+	[4182] = { "Dragonkin Menace", 52, "Helendis Riverhorn (Morgan's Vigil, Burning Steppes)", "Kill black dragonkin in the Burning Steppes." },
+	[4183] = { "The True Masters", 52, "Helendis Riverhorn (Burning Steppes)", "Take the report to Magistrate Solomon (Lakeshire)." },
+	[4184] = { "The True Masters", 52, "Magistrate Solomon (Lakeshire)", "On to Highlord Bolvar Fordragon (Stormwind Keep)." },
+	[4185] = { "The True Masters", 52, "Highlord Bolvar Fordragon (Stormwind)", "Speak with Lady Katrana Prestor beside him." },
+	[4186] = { "The True Masters", 52, "Highlord Bolvar Fordragon (Stormwind)", "Back to Magistrate Solomon (Lakeshire)." },
+	[4223] = { "The True Masters", 54, "Magistrate Solomon (Lakeshire)", "Find Marshal Maxwell at Morgan's Vigil (Burning Steppes)." },
+	[4224] = { "The True Masters", 54, "Marshal Maxwell (Burning Steppes)", "Find Ragged John in the Burning Steppes and hear his story." },
+	[4241] = { "Marshal Windsor", 54, "Marshal Maxwell (Burning Steppes)", "Look for Marshal Windsor at Thaurissan's Prison in Blackrock Depths." },
+	[4242] = { "Abandoned Hope", 56, "Marshal Windsor (Blackrock Depths)", "Back to Marshal Maxwell." },
+	[4264] = { "A Crumpled Up Note", 58, "A Crumpled Up Note (item, Blackrock Depths)", "Dropped by Dark Iron dwarves in Blackrock Depths - take it to Marshal Windsor." },
+	[4282] = { "A Shred of Hope", 58, "Marshal Windsor (Blackrock Depths)", "Recover his lost information from General Angerforge and Golem Lord Argelmach." },
+	[4322] = { "Jail Break!", 58, "Marshal Windsor (Blackrock Depths)", "Free Marshal Windsor from the prison and get him out alive." },
+	[6402] = { "Stormwind Rendezvous", 60, "Marshal Maxwell (Burning Steppes)", "Meet Squire Rowe at Stormwind's gates." },
+	[6403] = { "The Great Masquerade", 60, "Reginald Windsor (Stormwind)", "Follow Reginald Windsor into Stormwind Keep and unmask Lady Prestor." },
+	[6501] = { "The Dragon's Eye", 60, "Highlord Bolvar Fordragon (Stormwind)", "Take the Dragon's Eye to Haleh (Mazthoril, Winterspring)." },
 	[6502] = { "Drakefire Amulet", 60, "Haleh (Winterspring)", "Kill General Drakkisath in Upper Blackrock Spire. Attuned: the Drakefire Amulet." },
 	-- Scholomance key: Horde
 	[5098] = { "All Along the Watchtowers", 56, "High Executor Derrington (Bulwark)", "" },
@@ -127,7 +156,8 @@ A.LIST = {
 }
 -- WoW Forever: the raids aren't open there yet (Molten Core, Onyxia, Blackwing Lair, Naxxramas) - their attunements stay off
 -- the list until they are (/alts classic shows them)
-local RAIDS = { mc = true, onyh = true, onya = true, bwl = true, naxx = true }
+-- (Onyxia's attunement shows there too: much of the chain is dungeon quests, worth tracking before the raid opens)
+local RAIDS = { mc = true, bwl = true, naxx = true }
 A.ALL = A.LIST
 function A.Shown()
 	local out = {}

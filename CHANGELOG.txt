@@ -1,5 +1,12 @@
 Pint's Alts - Changelog
 
+v1.6.20
+- Attune: Onyxia's Lair - the Horde chain (Warlord's Command to Blood of the Black Dragon Champion) and the Alliance
+  chain (Dragonkin Menace to the Drakefire Amulet), each step with who starts it and what to do. Shown on WoW Forever too.
+- BiS Journey is now part of Pint's Alts: /bis (or /bisjourney) opens your journey straight away - your class and spec's
+  best-in-slot list slot by slot, with the quest chain, dungeon and boss, or recipe and materials for each piece, the raid
+  tiers and the recommended enchants. The BiS tab's My Journey button opens the same window.
+
 v1.6.19
 - Recipe book (Ledger, Skills - click a profession) and Craft Upgrades on WoW Forever: opening a profession now records
   its recipes, reagents and what they make (it read the old profession window, which Forever doesn't have).
