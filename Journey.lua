@@ -572,6 +572,8 @@ local function Build()
 	end
 	-- left page: the spec's name, how much of it you have, and the slots
 	win.head = win.left:CreateFontString(nil, "OVERLAY"); win.head:SetFontObject(F_HEAD); win.head:SetPoint("TOPLEFT", 22, -16)
+	win.swap = win.left:CreateFontString(nil, "OVERLAY"); win.swap:SetFontObject(F_SMALL); win.swap:SetPoint("LEFT", win.head, "RIGHT", 16, 0)
+	win.swap:SetTextColor(0.75, 0.12, 0.05)
 	win.prog = win.left:CreateFontString(nil, "OVERLAY"); win.prog:SetFontObject(F_SMALL); win.prog:SetPoint("TOPLEFT", win.head, "BOTTOMLEFT", 0, -4)
 	win.prog:SetTextColor(INK_SOFT[1], INK_SOFT[2], INK_SOFT[3])
 	-- the two counts, shaded like the slot rows (green: best in slot owned; yellow: a top-five piece owned)
@@ -1100,9 +1102,11 @@ function BJ.Refresh()
 		local mine = own[(paired and t.slot:match("2$")) and 2 or 1]
 		local bestN = paired and 2 or 1
 		t.state = mine and ((mine <= bestN or mine == t.rank) and "g" or "y") or "r"
+		t.mine = mine
 		if t.state == "g" then nG = nG + 1 elseif t.state == "y" then nY = nY + 1 end
 	end
 	win.prog:SetText("Targets owned:")
+	pcall(CheckSwaps)
 	win.progG:SetText(("%d of %d BiS slots"):format(nG, total)); win.progG.bg:Show()
 	win.progY:SetText(("%d of %d top 5 BiS slots"):format(nG + nY, total))     -- (best in slot counts as top five too); win.progY.bg:Show()
 	local tierNow = CurTier()
@@ -1141,7 +1145,9 @@ function BJ.Refresh()
 				local best = s[3] and 2 or 1
 				r.src:SetText("(" .. BJ.ShortSource(t.id, s[1]) .. ")" .. (t.rank > best and ("  - your target, rank " .. t.rank) or ""))
 				r.note:SetText("")
-				r.mark:SetText(Have(t.id) and "|cff1a661av|r" or "")
+				-- (the rank on the list of the best piece you own for this slot: green for best in slot, amber for the rest of
+				-- the top five)
+				r.mark:SetText(t.mine and ((t.state == "g" and "|cff1a661a" or "|cff8a6000") .. t.mine .. "|r") or "")
 				BJ.EnchantCell(r, spec, s[1])
 				r:SetPoint("TOPLEFT", 20, -56 - y * 35); y = y + 1
 				r:Show()
@@ -1289,9 +1295,99 @@ function BJ.Unembed()
 	if win.closeBtn then win.closeBtn:Show() end
 end
 
+---------------------------------------------------------------- better gear sitting in your bags
+-- A piece in your bags that ranks higher on this spec's list (the one the window shows) than what you're wearing in that
+-- slot: "wear it". Something you wear that isn't on the list counts as worse only when the bag piece's item level is
+-- higher too (raid gear past the pre-raid list mustn't be swapped out). Rings and trinkets: against the weaker of the
+-- two you wear. A two-hander against a two-hander, one-handers against one-handers.
+local INVPAIR = { finger = { 11, 12 }, trinket = { 13, 14 } }
+local function ILvl(id) return id and select(4, GetItemInfo(id)) or 0 end
+local function RankIn(ids, id)
+	if not id then return nil end
+	local name = GetItemInfo(id)
+	for r = 1, math.min(5, #ids) do
+		if ids[r] == id or (name and GetItemInfo(ids[r]) == name) then return r end
+	end
+end
+local function InBags(id)
+	local cnt = (C_Item and C_Item.GetItemCount) or GetItemCount
+	local n = cnt and cnt(id, false) or 0
+	for slot = 1, 19 do if GetInventoryItemID("player", slot) == id then n = n - 1 end end   -- (worn copies don't count)
+	return n > 0
+end
+function BJ.BetterInBags()
+	local out = {}
+	if not db or not Data() then return out end
+	local spec = Spec()
+	if not spec then return out end
+	local L = List(spec)
+	local lvl = UnitLevel("player") or 60
+	local mh = GetInventoryItemID("player", 16)
+	local twoH = mh and select(9, GetItemInfo(mh)) == "INVTYPE_2HWEAPON"
+	local done = {}
+	for _, s in ipairs(SLOTS) do
+		local key = LK(s[1])
+		local ids = L[key]
+		if ids and #ids > 0 and not done[key] then
+			done[key] = true
+			-- what you wear for this list, and its rank (99: not on it)
+			local worn = {}
+			if INVPAIR[key] then for _, inv in ipairs(INVPAIR[key]) do worn[#worn + 1] = GetInventoryItemID("player", inv) or false end
+			elseif s[1] == "twohand" then if twoH or not mh then worn[1] = mh or false else worn = nil end
+			elseif s[1] == "mainhand" or s[1] == "offhand" then if twoH then worn = nil else worn[1] = GetInventoryItemID("player", INV[s[1]]) or false end
+			else worn[1] = GetInventoryItemID("player", INV[s[1]] or 0) or false end
+			if worn then
+				-- the weakest of what you wear here
+				local weakRank, weakId = 0, nil
+				for _, w in ipairs(worn) do
+					local r = w and RankIn(ids, w) or 99
+					if r >= weakRank then weakRank, weakId = r, w or nil end
+				end
+				local wornIds = {}
+				for _, w in ipairs(worn) do if w then wornIds[#wornIds + 1] = w end end
+				for r = 1, math.min(5, #ids) do
+					local id = ids[r]
+					local minLvl = select(5, GetItemInfo(id)) or 0
+					if r < weakRank and InBags(id) and minLvl <= lvl and not RankIn(wornIds, id)
+						and (weakRank < 99 or not weakId or ILvl(id) > ILvl(weakId)) then
+						out[#out + 1] = { slot = INVPAIR[key] and (key == "finger" and "Ring" or "Trinket") or s[2], id = id, rank = r, worn = weakId }
+						break
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+-- in chat, once for each new find (out of a fight), and on the window
+local lastSwap = ""
+local function CheckSwaps()
+	if InCombatLockdown() then return end
+	local list = BJ.BetterInBags()
+	local sig = {}
+	for _, x in ipairs(list) do sig[#sig + 1] = x.slot .. x.id end
+	sig = table.concat(sig, ",")
+	if sig ~= lastSwap and sig ~= "" then
+		for _, x in ipairs(list) do
+			local _, link = GetItemInfo(x.id)
+			local _, wl = GetItemInfo(x.worn or 0)
+			Print(("|cffff6040gear to change|r - %s: wear %s (BiS #%d) from your bags%s."):format(x.slot, link or NameOf(x.id), x.rank,
+				x.worn and (" instead of " .. (wl or NameOf(x.worn))) or ""))
+		end
+	end
+	lastSwap = sig
+	if win and win.swap then
+		local slots = {}
+		for _, x in ipairs(list) do slots[#slots + 1] = x.slot end
+		win.swap:SetText(#slots > 0 and ("Better gear in your bags - change: " .. table.concat(slots, ", ")) or "")
+	end
+end
+BJ.CheckSwaps = CheckSwaps
+
 ---------------------------------------------------------------- events
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "ADDON_LOADED", "GET_ITEM_INFO_RECEIVED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW" }) do
+for _, e in ipairs({ "ADDON_LOADED", "GET_ITEM_INFO_RECEIVED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW",
+	"PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do
 	pcall(ev.RegisterEvent, ev, e)
 end
 local queued
@@ -1301,6 +1397,10 @@ ev:SetScript("OnEvent", function(_, e, a1)
 		return
 	end
 	if e == "MERCHANT_SHOW" then C_Timer.After(0.3, ScanVendor); return end
+	if (e == "BAG_UPDATE_DELAYED" or e == "PLAYER_EQUIPMENT_CHANGED" or e == "PLAYER_REGEN_ENABLED" or e == "PLAYER_ENTERING_WORLD") and not BJ.swapQueued then
+		BJ.swapQueued = true
+		C_Timer.After(2, function() BJ.swapQueued = nil; pcall(CheckSwaps) end)
+	end
 	if win and win:IsShown() and not queued then
 		queued = true
 		C_Timer.After(0.4, function() queued = nil; BJ.Refresh() end)

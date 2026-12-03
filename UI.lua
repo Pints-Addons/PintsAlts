@@ -421,6 +421,13 @@ local function ShowTab(key)
       win.attune:Show(); NS.Attune.Refresh()
     else win.attune:Hide() end
   end
+  -- Cooldowns: profession cooldowns, every character (Cooldowns.lua)
+  if win.cooldowns then
+    if key == "cooldowns" and NS.Cooldowns then
+      if not win.cooldowns.built then NS.Cooldowns.Build(win.cooldowns); win.cooldowns.built = true end
+      win.cooldowns:Show(); NS.Cooldowns.Refresh()
+    else win.cooldowns:Hide() end
+  end
   -- BiS: the Characters page showing the BiS list (for the character picked on the left)
   if key == "characters" or key == "bis" then
     if not win.chars.built and NS.BuildCharacters then NS.BuildCharacters(win.chars); win.chars.built = true end
@@ -999,6 +1006,10 @@ local function CreateWindow()
   win.attune = CreateFrame("Frame", nil, win)
   win.attune:SetPoint("TOPLEFT", 12, -92); win.attune:SetPoint("BOTTOMRIGHT", -12, 12); win.attune:Hide()
 
+  -- profession cooldowns page (Cooldowns.lua)
+  win.cooldowns = CreateFrame("Frame", nil, win)
+  win.cooldowns:SetPoint("TOPLEFT", 12, -92); win.cooldowns:SetPoint("BOTTOMRIGHT", -12, 12); win.cooldowns:Hide()
+
   -- upgrades page (Craft Upgrades docks here)
   win.upgrades = CreateFrame("Frame", nil, win)
   win.upgrades:SetPoint("TOPLEFT", 12, -92); win.upgrades:SetPoint("BOTTOMRIGHT", -12, 12); win.upgrades:Hide()
@@ -1006,7 +1017,7 @@ local function CreateWindow()
   win.upgrades.missing:SetPoint("CENTER"); win.upgrades.missing:SetText("Pint's Craft Upgrades isn't installed or enabled.")
 
   -- tabs along the top, under the title (BiS only where there are BiS lists: WoW Forever)
-  local tabDefs = { { "ledger", "Ledger" }, { "characters", "Characters" }, { "attune", "Attune" }, { "upgrades", "Craft Upgrades" } }
+  local tabDefs = { { "ledger", "Ledger" }, { "characters", "Characters" }, { "attune", "Attune" }, { "cooldowns", "Cooldowns" }, { "upgrades", "Craft Upgrades" } }
   if NS.Bis and NS.Bis.Available and NS.Bis.Available() then table.insert(tabDefs, 3, { "bis", "BiS" }) end
   local tx = 16
   for _, td in ipairs(tabDefs) do

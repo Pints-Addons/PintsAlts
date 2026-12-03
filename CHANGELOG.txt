@@ -1,5 +1,19 @@
 Pint's Alts - Changelog
 
+v1.6.24
+- BiS Journey: a piece in your bags that ranks higher on your list than what you're wearing in that slot gets a
+  "gear to change" message in chat (once, when it turns up - out of a fight) and a red "Better gear in your bags -
+  change: Head..." line at the top of the window. Rings and trinkets are checked against the weaker one you wear; gear
+  you wear that isn't on the list (raid pieces past the pre-raid list) only counts as worse when the bag piece's item
+  level is higher too.
+- A Cooldowns tab (next to Attune): every character's profession cooldowns on one page - transmutes, Mooncloth, the
+  Salt Shaker, WoW Forever's Dedicated Study, and any other recipe with a cooldown of a day or more (picked up when
+  its profession window is open). Time left, or Ready in green, with a "Ready now" line across the top; hover a time
+  for when it's ready. Each character notes its own when you log in on it, when a cooldown starts and while its
+  profession window is open.
+- BiS Journey, By slot: the tick at the end of a row is now the list rank of the best piece you own for that slot
+  (green for best in slot, amber for the rest of the top five).
+
 v1.6.23
 - My Journey: of two quest steps with the same name (Of Love and Family), the one you've handed in shows as done - both
   showed as "in your log" while you had the second.
