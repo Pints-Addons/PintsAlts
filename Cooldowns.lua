@@ -16,6 +16,9 @@ local TRACK = {
 	{ key = "Dedicated Study", prof = "Legacy perk", spells = { 1225469 } },
 }
 local LONG = 20 * 3600          -- (a recipe on a cooldown longer than this counts - shorter ones are just a recharge)
+-- (a cooldown that began before this login can come back with its start time wrapped around the game's 32-bit
+-- millisecond clock - 2^32 ms, about 49 days 17 hours, in the future: Mooncloth showed "49d 17h". Taken back off.)
+local WRAP = 2 ^ 32 / 1000
 
 local function Rec()
 	local r, n = L.Me()
@@ -34,6 +37,7 @@ local function SpellLeft(id)
 	end
 	if s == nil or d == nil or Secret(s) or Secret(d) then return nil end
 	if d <= 2 or s == 0 then return 0 end           -- (ready - or only the global cooldown)
+	if s > GetTime() + 1 then s = s - WRAP end
 	return math.max(0, s + d - GetTime())
 end
 local function ItemLeft(id)
@@ -42,6 +46,7 @@ local function ItemLeft(id)
 	local ok, s, d = pcall(f, id)
 	if not ok or s == nil or Secret(s) or Secret(d) then return nil end
 	if d <= 2 or s == 0 then return 0 end
+	if s > GetTime() + 1 then s = s - WRAP end
 	return math.max(0, s + d - GetTime())
 end
 local function Known(id) return IsPlayerSpell and IsPlayerSpell(id) end
@@ -136,6 +141,7 @@ local page, rows, heads = nil, {}, {}
 local NAMEW, COLW, ROWH = 180, 120, 22
 local function Left(exp)
 	local s = (exp or 0) - time()
+	if s > 40 * 86400 then s = s - WRAP end           -- (saved before the fix above: the same wrap, taken off here)
 	if s <= 0 then return nil end
 	local d, h, m = math.floor(s / 86400), math.floor(s % 86400 / 3600), math.floor(s % 3600 / 60)
 	if d > 0 then return ("%dd %dh"):format(d, h) end
@@ -242,7 +248,8 @@ function C.Refresh()
 				cell.t:SetText(l and ("|cffff9030" .. l .. "|r") or "|cff40ff40Ready|r")
 				cell.tip = { { c.name .. " - " .. k, 1, 0.82, 0 } }
 				if e.prof then cell.tip[#cell.tip + 1] = { e.prof, 0.7, 0.7, 0.7 } end
-				if l then cell.tip[#cell.tip + 1] = { "Ready " .. date("%a %b %d, %I:%M %p", e.exp) } end
+				local ex = (e.exp or 0) - time() > 40 * 86400 and math.floor(e.exp - WRAP) or e.exp
+				if l then cell.tip[#cell.tip + 1] = { "Ready " .. date("%a %b %d, %I:%M %p", ex) } end
 				if e.t then cell.tip[#cell.tip + 1] = { "Checked " .. date("%a %b %d, %I:%M %p", e.t), 0.6, 0.6, 0.6 } end
 			else cell.t:SetText(""); cell.tip = nil end
 			cell:Show()
