@@ -1072,6 +1072,8 @@ SlashCmdList.PINTSLEDGER = function(msg)
     print("|cffd4a017Pint's Alts:|r skill list: " .. (where or "not found") .. ".  Skill functions: " .. (#found > 0 and table.concat(found, ", ") or "none"))
     return
   end
+  if (msg or ""):lower():match("^%s*cds?%s*$") and NS.Cooldowns then NS.Cooldowns.ToggleOverlay(); return end
+  if (msg or ""):lower():match("^%s*cdalert%s*$") and NS.Cooldowns then NS.Cooldowns.ToggleAlert(); return end
   if (msg or ""):lower():match("^%s*combat%s*$") then
     PintsLedgerDB.ui.keepInCombat = not PintsLedgerDB.ui.keepInCombat
     print("|cffd4a017Pint's Alts:|r " .. (PintsLedgerDB.ui.keepInCombat and "stays open in combat." or "closes when a fight starts."))

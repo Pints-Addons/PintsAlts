@@ -157,6 +157,13 @@ function C.Build(parent)
 	page = parent
 	page.title = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); page.title:SetPoint("TOPLEFT", 4, -4)
 	page.title:SetText("Profession cooldowns")
+	-- (the overlay and the announcements, from here too)
+	local ob = CreateFrame("Button", nil, page, "UIPanelButtonTemplate"); ob:SetSize(150, 22); ob:SetPoint("TOPRIGHT", -30, -2)
+	ob:SetText("Overlay on screen"); ob:SetScript("OnClick", function() C.ToggleOverlay() end)
+	local ab = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"); ab:SetSize(22, 22); ab:SetPoint("RIGHT", ob, "LEFT", -150, 0)
+	ab.label = ab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ab.label:SetPoint("LEFT", ab, "RIGHT", 2, 0); ab.label:SetText("Announce when ready")
+	ab:SetScript("OnShow", function(self) self:SetChecked(not (PintsLedgerDB and PintsLedgerDB.cdAlert == false)) end)
+	ab:SetScript("OnClick", function(self) if PintsLedgerDB then PintsLedgerDB.cdAlert = self:GetChecked() and true or false end end)
 	page.sub = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"); page.sub:SetPoint("TOPLEFT", page.title, "BOTTOMLEFT", 0, -3)
 	page.sub:SetWidth(900); page.sub:SetJustifyH("LEFT")
 	page.ready = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); page.ready:SetPoint("TOPLEFT", page.sub, "BOTTOMLEFT", 0, -8)
@@ -259,3 +266,148 @@ function C.Refresh()
 	for i = #chars + 1, #rows do for _, cell in pairs(rows[i] or {}) do cell:Hide() end end
 	page.grid:SetSize(math.max(1, NAMEW + #keys * COLW), math.max(1, 24 + #chars * ROWH))
 end
+
+---------------------------------------------------------------- announcements: a cooldown comes off
+-- Any of your characters' cooldowns running out (Rain Mon's Mooncloth, say) - big gold text across the screen, a chime
+-- and a line in chat. One that ran out while you were offline is announced when you log in. /alts cdalert turns it off
+-- or on.
+local function Exp(e)
+	local x = e and e.exp or 0
+	if x - time() > 40 * 86400 then x = math.floor(x - WRAP) end
+	return x
+end
+local splash
+local function Splash(text)
+	if not splash then
+		splash = CreateFrame("Frame", nil, UIParent); splash:SetSize(800, 40); splash:SetPoint("TOP", 0, -230)
+		splash:SetFrameStrata("HIGH"); splash:EnableMouse(false); splash:Hide()
+		splash.t = splash:CreateFontString(nil, "OVERLAY"); splash.t:SetAllPoints()
+		splash.t:SetFont(STANDARD_TEXT_FONT, 24, "THICKOUTLINE"); splash.t:SetTextColor(1, 0.82, 0.1)
+		splash:SetScript("OnUpdate", function(self, el)
+			self.age = (self.age or 0) + el
+			local a = self.age
+			if a < 0.3 then self:SetAlpha(a / 0.3) elseif a < 4 then self:SetAlpha(1)
+			elseif a < 5.5 then self:SetAlpha(1 - (a - 4) / 1.5) else self:Hide() end
+		end)
+	end
+	splash.t:SetText(text); splash.age = 0; splash:SetAlpha(0); splash:Show()
+	pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_PROFESSIONS_WINDOW_OPEN) or 12867, "Master")
+end
+local function CheckReady()
+	local db = PintsLedgerDB
+	if not db or db.cdAlert == false then return end
+	local now, done = time(), {}
+	for _, c in ipairs(L.Characters()) do
+		for k, e in pairs(c.rec.cooldowns or {}) do
+			local x = Exp(e)
+			if x > 0 and x <= now and e.said ~= e.exp then
+				e.said = e.exp
+				done[#done + 1] = ColName(c) .. "'s |cffffffff" .. k .. "|r"
+			end
+		end
+	end
+	if #done == 0 then return end
+	local text = table.concat(done, ", ") .. (#done == 1 and " is ready!" or " are ready!")
+	Splash(text)
+	print("|cffd4a017Pint's Alts:|r cooldown ready - " .. text)
+	if C.Overlay then C.Overlay() end
+end
+C.CheckReady = CheckReady
+
+---------------------------------------------------------------- the overlay: your cooldowns, at a glance
+-- A small movable panel listing every character's profession cooldowns - the title bar folds it up to one line
+-- ("Pint's CDs: 2 ready") or opens it out. /alts cds shows or hides it; drag the title to move it.
+local ov
+local function OvDB()
+	local db = PintsLedgerDB; if not db then return {} end
+	db.cdOverlay = db.cdOverlay or { shown = false, open = true }
+	return db.cdOverlay
+end
+local function OvRows()
+	local out, ready = {}, 0
+	for _, c in ipairs(L.Characters()) do
+		for k, e in pairs(c.rec.cooldowns or {}) do
+			local x = Exp(e)
+			local left = x - time()
+			out[#out + 1] = { c = c, k = k, left = left > 0 and left or 0 }
+			if left <= 0 then ready = ready + 1 end
+		end
+	end
+	table.sort(out, function(a, b)
+		if (a.left == 0) ~= (b.left == 0) then return a.left == 0 end
+		if a.left ~= b.left then return a.left < b.left end
+		return a.c.name .. a.k < b.c.name .. b.k
+	end)
+	return out, ready
+end
+local function BuildOverlay()
+	ov = CreateFrame("Frame", "PintsAltsCDOverlay", UIParent, "BackdropTemplate")
+	ov:SetSize(230, 22); ov:SetFrameStrata("MEDIUM"); ov:SetClampedToScreen(true)
+	ov:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+	ov:SetBackdropColor(0.05, 0.05, 0.07, 0.8); ov:SetBackdropBorderColor(0.83, 0.63, 0.09, 0.8)
+	local s = OvDB()
+	if s.pos then ov:SetPoint(s.pos[1], UIParent, s.pos[1], s.pos[2], s.pos[3]) else ov:SetPoint("TOPRIGHT", -260, -230) end
+	ov:SetMovable(true); ov:EnableMouse(true); ov:RegisterForDrag("LeftButton")
+	ov:SetScript("OnDragStart", ov.StartMoving)
+	ov:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); local p, _, _, x, y = self:GetPoint(); OvDB().pos = { p, x, y } end)
+	ov.head = CreateFrame("Button", nil, ov); ov.head:SetPoint("TOPLEFT"); ov.head:SetPoint("TOPRIGHT"); ov.head:SetHeight(22)
+	ov.head:RegisterForDrag("LeftButton")
+	ov.head:SetScript("OnDragStart", function() ov:StartMoving() end)
+	ov.head:SetScript("OnDragStop", function() ov:GetScript("OnDragStop")(ov) end)
+	ov.head:SetScript("OnClick", function() local st = OvDB(); st.open = not st.open; C.Overlay() end)
+	ov.head:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Pint's CDs")
+		GameTooltip:AddLine("Click: open or fold up   Drag: move", 1, 1, 1); GameTooltip:AddLine("/alts cds hides it", 0.6, 0.6, 0.6); GameTooltip:Show()
+	end)
+	ov.head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	ov.sign = ov.head:CreateFontString(nil, "OVERLAY", "GameFontNormal"); ov.sign:SetPoint("LEFT", 6, 0)
+	ov.title = ov.head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); ov.title:SetPoint("LEFT", 20, 0)
+	ov.close = CreateFrame("Button", nil, ov, "UIPanelCloseButton"); ov.close:SetSize(20, 20); ov.close:SetPoint("TOPRIGHT", 1, 1)
+	ov.close:SetScript("OnClick", function() OvDB().shown = false; ov:Hide() end)
+	ov.lines = {}
+	local acc = 0
+	ov:SetScript("OnUpdate", function(_, el) acc = acc + el; if acc > 15 then acc = 0; C.Overlay() end end)
+end
+function C.Overlay()
+	local s = OvDB()
+	if not s.shown then if ov then ov:Hide() end; return end
+	if not ov then BuildOverlay() end
+	local list, ready = OvRows()
+	ov.sign:SetText(s.open and "-" or "+")
+	ov.title:SetText("Pint's CDs" .. (ready > 0 and ("  |cff40ff40" .. ready .. " ready|r") or (#list == 0 and "  |cff909090none seen|r" or "")))
+	local n = s.open and #list or 0
+	for i = 1, n do
+		local r = list[i]
+		local ln = ov.lines[i]
+		if not ln then
+			ln = CreateFrame("Frame", nil, ov); ln:SetSize(222, 16); ov.lines[i] = ln
+			ln.l = ln:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ln.l:SetPoint("LEFT", 0, 0); ln.l:SetJustifyH("LEFT"); ln.l:SetWidth(160)
+			ln.r = ln:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ln.r:SetPoint("RIGHT", 0, 0); ln.r:SetJustifyH("RIGHT")
+		end
+		ln:ClearAllPoints(); ln:SetPoint("TOPLEFT", 6, -22 - (i - 1) * 16)
+		ln.l:SetText(ColName(r.c) .. " |cffd0d0d0" .. r.k .. "|r")
+		local l = Left(time() + r.left)
+		ln.r:SetText(l and ("|cffff9030" .. l .. "|r") or "|cff40ff40Ready|r")
+		ln:Show()
+	end
+	for i = n + 1, #ov.lines do ov.lines[i]:Hide() end
+	ov:SetHeight(22 + n * 16 + (n > 0 and 4 or 0))
+	ov:Show()
+end
+function C.ToggleOverlay()
+	local s = OvDB(); s.shown = not s.shown
+	C.Overlay()
+	print("|cffd4a017Pint's Alts:|r cooldown overlay " .. (s.shown and "shown (click its title to fold it up)." or "hidden."))
+end
+function C.ToggleAlert()
+	local db = PintsLedgerDB; if not db then return end
+	db.cdAlert = (db.cdAlert == false)
+	print("|cffd4a017Pint's Alts:|r cooldown-ready announcements " .. (db.cdAlert and "on." or "off."))
+end
+-- checked every 30 seconds, and a little after logging in
+local af = CreateFrame("Frame")
+af:RegisterEvent("PLAYER_LOGIN")
+af:SetScript("OnEvent", function()
+	C_Timer.After(8, function() pcall(CheckReady); pcall(C.Overlay) end)
+	C_Timer.NewTicker(30, function() pcall(CheckReady) end)
+end)

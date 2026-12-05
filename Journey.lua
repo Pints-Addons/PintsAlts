@@ -586,7 +586,7 @@ local function Build()
 	-- tabs along the bottom of the cover: by slot, or grouped by where the pieces come from
 	win.tabs = {}
 	for i, t in ipairs({ { "slot", "By slot", 110 }, { "source", "By source - dungeons, reputation, quests", 280 },
-		{ "instance", "By instance - what drops in each dungeon", 280 } }) do
+		{ "instance", "By instance - what drops in each dungeon", 280 }, { "rep", "By reputation - standing you need", 240 } }) do
 		local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
 		b:SetSize(t[3], 24); b:SetText(t[2]); b.mode = t[1]
 		if i == 1 then b:SetPoint("BOTTOMLEFT", 52, 18) else b:SetPoint("LEFT", win.tabs[i - 1], "RIGHT", 8, 0) end
@@ -743,13 +743,30 @@ end
 -- does the worn enchant's text ("Healing Spells +24", "+40 Armor, +6 Spell Power") look like this recommended enchant?
 local KEYS = { "heal", "spell", "intellect", "stamina", "spirit", "agility", "strength", "armor", "defense", "speed", "haste", "mana",
 	"attack", "crit", "hit", "dodge", "resist", "shadow", "fire", "frost", "nature", "arcane", "holy", "health", "stats", "damage", "parry", "block" }
+-- a crafted enchant item (an armor kit's recipe is listed as the crafting spell): the item it makes
+local function MadeItem(e)
+	if e[1] ~= "s" then return nil end
+	local mk = RecipeSourcesData and RecipeSourcesData.make and RecipeSourcesData.make[e[2]]
+	return mk and mk[1] and mk[1] > 0 and mk[1] or nil
+end
 local function Desc(e)
+	local made = MadeItem(e)
+	if made then return Desc({ "i", made }) end
 	if e[1] == "s" then
 		return (C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(e[2])) or (GetSpellDescription and GetSpellDescription(e[2])) or ""
 	end
 	local _, sp = GetItemSpell and GetItemSpell(e[2])
 	sp = sp or (C_Item and C_Item.GetItemSpell and select(2, C_Item.GetItemSpell(e[2])))
-	return sp and ((C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(sp)) or (GetSpellDescription and GetSpellDescription(sp))) or ""
+	local d = sp and ((C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(sp)) or (GetSpellDescription and GetSpellDescription(sp))) or ""
+	-- (an armor kit or the like whose spell text isn't loaded: its own "Use:" line says the same)
+	if d == "" and C_TooltipInfo and C_TooltipInfo.GetItemByID then
+		local t = C_TooltipInfo.GetItemByID(e[2])
+		for _, l in ipairs(t and t.lines or {}) do
+			local txt = l.leftText
+			if txt and not (issecretvalue and issecretvalue(txt)) and txt:find("^Use:") then d = txt; break end
+		end
+	end
+	return d
 end
 local function Matches(cur, e)
 	local a, b = cur:lower(), (Desc(e) or ""):lower()
@@ -769,7 +786,17 @@ function BJ.EnchantCell(r, spec, slot)
 	local col, txt
 	if cur == false then col, txt = { 0.85, 0.25, 0.20, 0.30 }, "no enchant"
 	elseif cur == "enchanted" then col, txt = { 1.0, 0.82, 0.15, 0.38 }, "enchanted"
-	else col, txt = (Matches(cur, list[1]) and { 0.35, 0.75, 0.25, 0.38 } or { 1.0, 0.82, 0.15, 0.38 }), cur end
+	else
+		-- the best one: green. (Its text matched against the worn enchant's - numbers and what they raise; a kit whose words
+		-- differ is also caught by its name in the worn text.)
+		local best = Matches(cur, list[1])
+		local bestItem = (list[1][1] == "i" and list[1][2]) or MadeItem(list[1])
+		if not best and bestItem then
+			local n = GetItemInfo(bestItem)
+			if n and cur:lower():find(n:lower():gsub("^mystic ", ""):gsub(" kit$", ""), 1, true) then best = true end
+		end
+		col, txt = (best and { 0.35, 0.75, 0.25, 0.38 } or { 1.0, 0.82, 0.15, 0.38 }), cur
+	end
 	-- (long names: wrap, and shrink to the tiny print if two lines still aren't enough)
 	r.ench:SetFontObject(F_SMALL); r.ench:SetMaxLines(2); r.ench:SetText(txt)
 	if r.ench:IsTruncated() then r.ench:SetFontObject(F_TINY); r.ench:SetMaxLines(3); r.ench:SetText(txt) end
@@ -1052,7 +1079,7 @@ local function GroupRow(i)
 	r.n = r:CreateFontString(nil, "OVERLAY"); r.n:SetFontObject(F_SMALL); r.n:SetPoint("RIGHT", -6, 0); r.n:SetTextColor(INK_FAINT[1], INK_FAINT[2], INK_FAINT[3])
 	r.sel = r:CreateTexture(nil, "BACKGROUND"); r.sel:SetAllPoints(); r.sel:SetColorTexture(0.55, 0.35, 0.10, 0.18); r.sel:Hide()
 	local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(0.55, 0.35, 0.10, 0.12)
-	r:SetScript("OnClick", function(self) if mode == "instance" then BJ.inst = self.key else BJ.group = self.key end; BJ.Refresh() end)
+	r:SetScript("OnClick", function(self) if mode == "instance" then BJ.inst = self.key elseif mode == "rep" then BJ.repSel = self.key else BJ.group = self.key end; BJ.Refresh() end)
 	grows[i] = r
 	return r
 end
@@ -1250,6 +1277,88 @@ function BJ.Refresh()
 				local l = Line(("%d. %s%s|r  %s- %s|r%s"):format(e.rank, QualityHex(e.id), NameOf(e.id), Hex(INK_FAINT), boss,
 					#notes > 0 and ("  " .. table.concat(notes, "  ")) or ""), F_BODY, 14, e.id)
 				if Have(e.id) then Shade(l, 0.35, 0.75, 0.25, 0.30) elseif tgt then Shade(l, 1, 0.82, 0.1, 0.35) end
+			end
+		end
+	elseif mode == "rep" then
+		-- by reputation: every top-five piece (and every slot's best enchant) that a reputation buys - by faction, with the
+		-- standing each one asks for and where you stand now
+		for _, r in ipairs(rows) do r:Hide() end
+		local STAND = { Neutral = 4, Friendly = 5, Honored = 6, Revered = 7, Exalted = 8 }
+		local RS = RecipeSourcesAPI
+		local groups, order, seenKey = {}, {}, {}
+		local function put(fac, entry)
+			if not groups[fac] then groups[fac] = { list = {}, need = 0 }; order[#order + 1] = fac end
+			local g = groups[fac]
+			g.list[#g.list + 1] = entry
+			if entry.st and (STAND[entry.st] or 0) > g.need then g.need = STAND[entry.st] end
+		end
+		-- (the item's own "Requires <faction> - <standing>" line, or the list's source for it)
+		local function RepOf(id, slot)
+			local r = RS and RS.RepNeeded and RS.RepNeeded(id)
+			if r then local f, st = r:match("^(.-) %- (%a+)$"); if f then return f, st end end
+			local g = GroupOf(id, slot)
+			local f = g:match("^Reputation: (.+)$")
+			if f then
+				local src = SrcOf(id)
+				return f, src:match("(Exalted)") or src:match("(Revered)") or src:match("(Honored)") or src:match("(Friendly)")
+			end
+		end
+		for _, s in ipairs(SLOTS) do
+			local key = LK(s[1])
+			local ids = L[key]
+			if ids and not seenKey[key] then
+				seenKey[key] = true
+				local label = (key == "finger" and "Rings") or (key == "trinket" and "Trinkets") or s[2]
+				for rk = 1, math.min(5, #ids) do
+					local f, st = RepOf(ids[rk], s[1])
+					if f then put(f, { id = ids[rk], label = label, rank = rk, st = st }) end
+				end
+			end
+			-- the slot's best enchant, when its recipe is a reputation reward
+			local el = EnchantFor(spec, s[1])
+			local best = el and el[1]
+			if best and RS and not seenKey["ench:" .. s[1]] then
+				seenKey["ench:" .. s[1]] = true
+				local item = (best[1] == "i") and best[2] or (RS.Where and select(2, RS.Where(best[2])))
+				local r = item and RS.RepNeeded and RS.RepNeeded(item)
+				local f, st = r and r:match("^(.-) %- (%a+)$")
+				if f then put(f, { id = item, label = s[2] .. " enchant", rank = 1, st = st, ench = true }) end
+			end
+		end
+		-- where you stand with each now
+		local mine = {}
+		if C_Reputation and C_Reputation.GetNumFactions and C_Reputation.GetFactionDataByIndex then
+			for i = 1, C_Reputation.GetNumFactions() do local d = C_Reputation.GetFactionDataByIndex(i); if d and d.name then mine[d.name] = d.reaction end end
+		elseif GetNumFactions and GetFactionInfo then
+			for i = 1, GetNumFactions() do local n, _, st = GetFactionInfo(i); if n then mine[n] = st end end
+		end
+		local LABEL = {}; for k, v in pairs(STAND) do LABEL[v] = k end
+		table.sort(order, function(a, b) local na, nb = #groups[a].list, #groups[b].list; if na ~= nb then return na > nb end; return a < b end)
+		if not BJ.repSel or not groups[BJ.repSel] then BJ.repSel = order[1] end
+		for i, g in ipairs(order) do
+			local r = GroupRow(i)
+			local need, now = groups[g].need, mine[g]
+			local ok = now and need > 0 and now >= need
+			r.key = g; r.name:SetText(g .. (need > 0 and ("  " .. Hex(INK_FAINT) .. LABEL[need] .. "|r") or ""))
+			r.n:SetText((ok and "|cff1a661adone|r" or (now and (_G["FACTION_STANDING_LABEL" .. now] or "") or "not met")))
+			r:ClearAllPoints(); r:SetPoint("TOPLEFT", 20, -58 - (i - 1) * 27); r.sel:SetShown(g == BJ.repSel); r:Show()
+		end
+		for i = #order + 1, #grows do grows[i]:Hide() end
+		if not BJ.repSel then
+			Line("None of this list's top five pieces or best enchants come from a reputation.", F_SMALL, 0, nil, INK_FAINT)
+		else
+			local g = groups[BJ.repSel]
+			local now = mine[BJ.repSel]
+			Line(BJ.repSel, F_HEAD, 0, nil, INK)
+			Line(("You're %s - the highest any of these asks is %s."):format(now and (_G["FACTION_STANDING_LABEL" .. now] or "?") or "not met yet", g.need > 0 and LABEL[g.need] or "not known"), F_SMALL, 0, nil, INK_FAINT)
+			Gap(6)
+			table.sort(g.list, function(a, b) return (STAND[a.st or ""] or 0) < (STAND[b.st or ""] or 0) end)
+			for _, e in ipairs(g.list) do
+				local ok = now and e.st and STAND[e.st] and now >= STAND[e.st]
+				local l = Line(("%s%s|r  %s- %s%s|r  %s%s|r%s"):format(QualityHex(e.id), NameOf(e.id), Hex(INK_FAINT), e.label,
+					(not e.ench and e.rank > 1) and (", rank " .. e.rank) or "", ok and "|cff1a661a" or Hex(RUBRIC), e.st or "standing ?",
+					Have(e.id) and "  |cff1a661ayou have it|r" or ""), F_BODY, 6, e.id)
+				if Have(e.id) then Shade(l, 0.35, 0.75, 0.25, 0.30) elseif ok then Shade(l, 1, 0.82, 0.1, 0.25) end
 			end
 		end
 	else

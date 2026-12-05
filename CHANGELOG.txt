@@ -1,5 +1,23 @@
 Pint's Alts - Changelog
 
+v1.6.26
+- BiS Journey enchants: the worn enchant's box turns green when it's the best enchant for the slot - matched on its
+  numbers and what they raise, or the kit's own "Use:" text when the recipe is a crafted armor kit.
+- BiS Journey enchants: twelve specs' lists re-pulled from Wowhead now that their pages are updated for level 60
+  (Restoration Shaman, Holy Priest, Shadow Priest, Retribution and Protection Paladin, Fury and Protection Warrior, all
+  three Rogue specs, Marksmanship Hunter and Feral Druid). Elemental Shaman, Holy Paladin, Discipline Priest and Arms
+  Warrior still say they'll be updated, and keep the note.
+- BiS Journey: a "By reputation" tab - every top-five piece and best enchant recipe a reputation buys, by faction, with
+  the standing each asks for, the highest any of them needs and where you stand now ("done" once you're there).
+- Librams (and the arcanums Mathredis Firestar makes from them): the tooltip lists which specs have that arcanum on
+  their BiS enchant list, for which slot, and whether it's their best.
+- Profession cooldowns: when one of your characters' cooldowns comes off (Rain Mon's Mooncloth, say), a gold
+  announcement crosses the screen with a chime and a line in chat - ones that ran out while you were offline are
+  announced when you log in. "Announce when ready" on the Cooldowns tab, or /alts cdalert, turns it off or on.
+- Cooldown overlay: a small panel on screen with every character's cooldowns, ready ones first - click its title to fold
+  it up to one line ("Pint's CDs  2 ready") or open it out, drag it to move it. "Overlay on screen" on the Cooldowns
+  tab, or /alts cds, shows or hides it.
+
 v1.6.25
 - BiS Journey follows the spec you're playing: the list is the one for the talent tree with the most points (Elemental,
   Restoration...), so the "gear to change" messages and the window compare against the right list. A list you pick by
