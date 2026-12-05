@@ -90,7 +90,9 @@ local function ScanCurrencies()
 end
 L.ScanCurrencies = ScanCurrencies
 
+local ScanSpecs
 local function ScanTalents()
+  pcall(ScanSpecs)
   -- the talent tree with the most points (trees 1-3, read the way Pint's Tips does: WoW Forever has no GetNumTalentTabs)
   local best, bestPts = nil, 0
   rec.specIndex = 0
@@ -124,7 +126,30 @@ local function ScanTalents()
       if info and info[1] and type(info[3]) == "string" then rec.spec = info[3] end
     end
   end
+  -- (the tree you're playing now joins the specs this character has been seen playing)
+  if type(rec.spec) == "string" and rec.spec ~= "" then rec.specsSeen = rec.specsSeen or {}; rec.specsSeen[rec.spec] = time() end
 end
+
+-- every spec the character plays: each talent group's main tree where the game says (dual specs), and every tree it has
+-- been seen playing - for item tooltips' BiS lines (one per spec). rec.specsSeen[tree] = time last seen.
+function ScanSpecs()
+  rec.specsSeen = rec.specsSeen or {}
+  local groups = (GetNumTalentGroups and GetNumTalentGroups()) or 1
+  for g = 1, math.max(1, groups) do
+    local best, bestPts = nil, 0
+    for i = 1, 3 do
+      local ok, a, b, c, d, e = pcall(GetTalentTabInfo, i, false, false, g)
+      if ok and a then
+        local tabName, pts
+        if type(a) == "number" then tabName, pts = b, e else tabName, pts = a, c end
+        if type(pts) == "number" and pts > bestPts and type(tabName) == "string" then best, bestPts = tabName, pts end
+      end
+    end
+    if best then rec.specsSeen[best] = time() end
+  end
+  if rec.spec and type(rec.spec) == "string" then rec.specsSeen[rec.spec] = time() end
+end
+L.ScanSpecs = function() if rec then pcall(ScanSpecs) end end
 
 local SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 local function ScanGear()

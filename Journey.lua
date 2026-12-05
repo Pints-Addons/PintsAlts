@@ -8,7 +8,7 @@
 --   bind-on-equip pieces - what they go for on the auction house
 -- Uses Pint's Alts (the lists), Pint's Quest Book (quests), Pint's Professions and Pint's Auctions (recipes, prices).
 -- /bis opens it. (Part of Pint's Alts since 1.6.20 - it was its own add-on, Pint's BiS Journey, before.)
-local ADDON = ...
+local ADDON, NS = ...
 -- (the old separate Pint's BiS Journey still installed alongside: it does the job, this copy stays out of the way)
 if _G.PintsBisJourney then return end
 local BJ = {}
@@ -455,16 +455,39 @@ end
 local W, H, PAGE_W = 1300, 820, 590       -- (a big book)
 local win, rows, lines, sel = nil, {}, {}, nil
 local mode = "slot"          -- "slot", "source" or "instance" (the tabs along the bottom)
+-- the talent tree you're playing now (the one with the most points, as Pint's Alts reads it): "Elemental", "Restoration"...
+local function PlayedTree()
+	local L = NS and NS.L
+	local r, n
+	if L and L.Me then r, n = L.Me() end
+	local rec = r and n and L.Record and L.Record(r, n)
+	local t = rec and rec.spec
+	if type(t) ~= "string" or t == "" or (issecretvalue and issecretvalue(t)) then return nil end
+	return t
+end
+-- the list for the spec you're playing: picked by hand while playing this tree, or else the one named for it
+-- (a druid's Feral has two lists - tank and damage: the one you picked for Feral, else the first)
 local function Spec()
 	local list = SpecsForClass()
 	local key = (UnitName("player") or "") .. "-" .. (GetRealmName() or "")
-	local s = db.spec and db.spec[key]
-	for _, k in ipairs(list) do if k == s then return s end end
+	local pick = db.spec and db.spec[key]
+	local s, at = pick, nil
+	if type(pick) == "table" then s, at = pick.spec, pick.tree end
+	local tree = PlayedTree()
+	local function Valid(k) for _, x in ipairs(list) do if x == k then return true end end end
+	if tree then
+		local pre = tree:lower():gsub("%s+", "-")
+		-- (picked while playing this same tree: keep it)
+		if s and Valid(s) and at == tree then return s end
+		if s and Valid(s) and s:sub(1, #pre) == pre then return s end
+		for _, k in ipairs(list) do if k:sub(1, #pre) == pre then return k end end
+	end
+	if s and Valid(s) then return s end
 	return list[1]
 end
 local function SetSpec(s)
 	db.spec = db.spec or {}
-	db.spec[(UnitName("player") or "") .. "-" .. (GetRealmName() or "")] = s
+	db.spec[(UnitName("player") or "") .. "-" .. (GetRealmName() or "")] = { spec = s, tree = PlayedTree() }
 	BJ.Refresh()
 end
 local function Page(left)

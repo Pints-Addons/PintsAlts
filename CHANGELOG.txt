@@ -1,5 +1,13 @@
 Pint's Alts - Changelog
 
+v1.6.25
+- BiS Journey follows the spec you're playing: the list is the one for the talent tree with the most points (Elemental,
+  Restoration...), so the "gear to change" messages and the window compare against the right list. A list you pick by
+  hand sticks while you play that tree; switch trees and it follows you.
+- Item tooltips: a BiS line for each spec the character plays (both talent groups where the game says, and every tree
+  it's been seen playing) - "BiS #2 of 5 - Wrists (Elemental)" under the main one, or "Not on the Restoration list"
+  when only the other spec wants it.
+
 v1.6.24
 - BiS Journey: a piece in your bags that ranks higher on your list than what you're wearing in that slot gets a
   "gear to change" message in chat (once, when it turns up - out of a fight) and a red "Better gear in your bags -

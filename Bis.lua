@@ -437,16 +437,50 @@ local function Whose()
   return rec
 end
 local function Secret(v) return type(issecretvalue) == "function" and issecretvalue(v) end
+-- the item's rank on one given spec's list (at the character's level)
+local function RankIn(c, spec, id)
+  local lists = PintsBisData.specs[spec]
+  if not lists then return nil end
+  local lvl = atLevel[Key(c)] or c.level or 1
+  local list = ByLevel(lists, lvl)
+  for _, sd in ipairs(SLOTS) do
+    local l = list and list[sd[1]] or {}
+    for rank, pair in ipairs(l) do if pair[1] == id then return rank, sd[3], #l, lvl end end
+  end
+end
+-- the character's other specs: every tree it's been seen playing, and any list picked for it, besides the one shown
+local function OtherSpecs(c, main)
+  local cls = CLS[c.classFile or ""]
+  local out, seen = {}, { [main or ""] = true }
+  local function Add(k) if k and not seen[k] and PintsBisData.specs[k] then seen[k] = true; out[#out + 1] = k end end
+  for tree in pairs(c.specsSeen or {}) do
+    local s = tree:lower():gsub(" combat$", ""):gsub("%s+", "-")
+    if s == "feral" then Add("feral-dps-" .. cls); Add("feral-tank-" .. cls) else Add(s .. "-" .. cls) end
+  end
+  table.sort(out)
+  return out
+end
 local function TipLine(tt, id)
   if not id or Secret(id) or not B.Available() then return end
   if tt.pintsBis == id then return end            -- (two hooks can both fire for one tooltip: one line only)
   local c = Whose()
   if not c then return end
   local ok, rank, slot, spec, of, lvl = pcall(B.RankOf, c, id)
-  if not (ok and rank) then return end
+  if not ok then rank = nil end
+  -- the character's other spec(s), where the item is on that list too
+  local cls = CLS[c.classFile or ""]
+  local main = cls and B.SpecFor(c)
+  local extra = {}
+  for _, other in ipairs(cls and OtherSpecs(c, main) or {}) do
+    local okR, r2, s2, of2 = pcall(RankIn, c, other, id)
+    if okR and r2 then extra[#extra + 1] = ("|cffff8000BiS #%d of %d - %s|r  |cffffb060(%s)|r"):format(r2, of2, s2, Pretty(other, cls)) end
+  end
+  if not rank and #extra == 0 then return end
   tt.pintsBis = id
   -- bright orange, so it stands out among the other add-ons' lines
-  tt:AddLine(("|cffff8000BiS #%d of %d - %s|r  |cffffb060(%s, level %d - %s)|r"):format(rank, of, slot, spec, lvl, c.name or "?"))
+  if rank then tt:AddLine(("|cffff8000BiS #%d of %d - %s|r  |cffffb060(%s, level %d - %s)|r"):format(rank, of, slot, spec, lvl, c.name or "?"))
+  else tt:AddLine(("|cff909090Not on the %s list|r  |cffffb060(%s)|r"):format(cls and main and Pretty(main, cls) or "?", c.name or "?")) end
+  for _, l in ipairs(extra) do tt:AddLine(l) end
   -- where it comes from: the boss and dungeon for a drop, else the list's source (quest, crafted, vendor...)
   local it = PintsBisData.items[id]
   local src = it and it[1] and PintsBisData.sources[it[1]]
