@@ -148,6 +148,15 @@ local function Left(exp)
 	if h > 0 then return ("%dh %dm"):format(h, m) end
 	return ("%dm"):format(math.max(1, m))
 end
+-- the time left, coloured by how long: over 48 hours red, 24-48 orange, 12-24 yellow, under 12 green; "Ready" white-green
+local function LeftText(exp)
+	local l = Left(exp)
+	if not l then return "|cff40ff40Ready|r" end
+	local s = (exp or 0) - time()
+	if s > 40 * 86400 then s = s - WRAP end
+	local col = (s > 48 * 3600 and "ffff4040") or (s > 24 * 3600 and "ffff9030") or (s > 12 * 3600 and "ffffe040") or "ff80ff80"
+	return "|c" .. col .. l .. "|r"
+end
 local function ColName(c)
 	local col = (RAID_CLASS_COLORS or {})[c.rec.classFile or ""]
 	return ((col and ("|c" .. (col.colorStr or "ffffffff"))) or "|cffffffff") .. c.name .. "|r"
@@ -252,7 +261,7 @@ function C.Refresh()
 			local e = c.rec.cooldowns[k]
 			if e then
 				local l = Left(e.exp)
-				cell.t:SetText(l and ("|cffff9030" .. l .. "|r") or "|cff40ff40Ready|r")
+				cell.t:SetText(LeftText(e.exp))
 				cell.tip = { { c.name .. " - " .. k, 1, 0.82, 0 } }
 				if e.prof then cell.tip[#cell.tip + 1] = { e.prof, 0.7, 0.7, 0.7 } end
 				local ex = (e.exp or 0) - time() > 40 * 86400 and math.floor(e.exp - WRAP) or e.exp
@@ -387,7 +396,7 @@ function C.Overlay()
 		ln:ClearAllPoints(); ln:SetPoint("TOPLEFT", 6, -22 - (i - 1) * 16)
 		ln.l:SetText(ColName(r.c) .. " |cffd0d0d0" .. r.k .. "|r")
 		local l = Left(time() + r.left)
-		ln.r:SetText(l and ("|cffff9030" .. l .. "|r") or "|cff40ff40Ready|r")
+		ln.r:SetText(LeftText(time() + r.left))
 		ln:Show()
 	end
 	for i = n + 1, #ov.lines do ov.lines[i]:Hide() end

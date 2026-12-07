@@ -790,6 +790,13 @@ function BJ.EnchantCell(r, spec, slot)
 		-- the best one: green. (Its text matched against the worn enchant's - numbers and what they raise; a kit whose words
 		-- differ is also caught by its name in the worn text.)
 		local best = Matches(cur, list[1])
+		-- (an enchant whose text has no numbers to match - WoW Forever's "Insight": the worn text is its name, the part
+		-- after "Enchant Weapon - ")
+		if not best and list[1][1] == "s" then
+			local n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(list[1][2])) or (GetSpellInfo and GetSpellInfo(list[1][2]))
+			local short = n and n:gsub("^Enchant [^%-]-%s*%-%s*", "")
+			if short and short ~= "" and cur:lower():find(short:lower(), 1, true) then best = true end
+		end
 		local bestItem = (list[1][1] == "i" and list[1][2]) or MadeItem(list[1])
 		if not best and bestItem then
 			local n = GetItemInfo(bestItem)
@@ -819,7 +826,11 @@ function BJ.EnchantLines(spec, slot)
 		end
 		name = name or ("(loading " .. (kind == "s" and "spell " or "item ") .. id .. ")")
 		local label = (k == 1) and "Best enchant:" or "  or:"
-		Line(("%s%s|r  %s"):format(Hex(RUBRIC), label, name), k == 1 and F_ROW or F_SMALL, 0, kind == "s" and -id or id)
+		-- click: Pint's Profession Book at that recipe (where to get it, and whether you can buy it now)
+		local open = RecipeSourcesAPI and RecipeSourcesAPI.OpenBook and function()
+			if not RecipeSourcesAPI.OpenBook(id, kind ~= "s") then print("|cff66ccffBiS Journey:|r no recipe for that in Pint's Profession Book.") end
+		end
+		Line(("%s%s|r  %s"):format(Hex(RUBRIC), label, name), k == 1 and F_ROW or F_SMALL, 0, kind == "s" and -id or id, nil, open)
 		if k == 1 then
 			if kind == "s" then
 				local RS = RecipeSourcesAPI

@@ -1,5 +1,15 @@
 Pint's Alts - Changelog
 
+v1.6.27
+- Ledger: no realm heading line when all your characters are on one realm, and the Level total shows tenths (the
+  way through each character's current level, as the rows do).
+- BiS Journey enchants: a worn enchant shown by name only (WoW Forever's Insight) turns green when it's the best
+  enchant for the slot - it was matched on numbers alone, and Insight has none.
+- Cooldowns: the time left is coloured by how long - over 48 hours red, 24-48 orange, 12-24 yellow, under 12 green -
+  on the Cooldowns page and the overlay.
+- BiS Journey: click an enchant to open Pint's Profession Book (Recipe Sources) at its recipe - where to get it,
+  its reputation, whether a limited-supply vendor has it in stock, and which of your characters can learn it.
+
 v1.6.26
 - BiS Journey enchants: the worn enchant's box turns green when it's the best enchant for the slot - matched on its
   numbers and what they raise, or the kit's own "Use:" text when the recipe is a crafted armor kit.

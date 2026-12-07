@@ -67,7 +67,15 @@ local function Sum(list) local s = 0; for _, v in ipairs(list) do s = s + v end;
 -- column: { title, width, justify, text = fn(c) -> string, sort = fn(c) -> value, total = fn(list) -> string }
 local NAME = { "Character", 150, "LEFT", text = function(c) return ClassName(c) end, sort = function(c) return c.name end }
 local LEVEL = { "Level", 55, "CENTER", text = LevelText, sort = function(c) return (c.level or 0) + ((c.xp or 0) / math.max(c.xpMax or 1, 1)) end,
-  total = function(list) local s = 0; for _, c in ipairs(list) do s = s + (c.level or 0) end; return s end }
+  -- (levels with the way through the current one, to a tenth - as the rows show them)
+  total = function(list)
+    local s = 0
+    for _, c in ipairs(list) do
+      local frac = (c.xpMax and c.xpMax > 0 and (c.level or 0) < 60) and (c.xp or 0) / c.xpMax or 0
+      s = s + (c.level or 0) + frac
+    end
+    return ("%.1f"):format(s)
+  end }
 
 views.roster = { label = "Roster", cols = {
   NAME, LEVEL,
@@ -351,7 +359,9 @@ function Refresh()
   for _, rn in ipairs(realms) do
     local list = byRealm[rn]
     SortList(list, view)
-    addRow("realm", rn, list)
+    -- (the realm's heading only when there's more than one realm to tell apart)
+    local single = #realms == 1
+    if single then collapsed[rn] = nil else addRow("realm", rn, list) end
     if not collapsed[rn] then
       for _, c in ipairs(list) do addRow("char", c); all[#all + 1] = c end
       if #realms > 1 then addRow("total", nil, list) end
