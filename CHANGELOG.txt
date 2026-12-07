@@ -1,5 +1,11 @@
 Pint's Alts - Changelog
 
+v1.6.28
+- BiS Journey: a class button beside the spec button - look at any class's BiS lists (each class's specs, its
+  enchants and class quests). Back to your own class after a /reload.
+- Pint's CDs (the small cooldown window): three lined-up columns - character, cooldown, time left - each as wide as
+  its longest entry, so nothing wraps onto a second line; the window widens to fit.
+
 v1.6.27
 - Ledger: no realm heading line when all your characters are on one realm, and the Level total shows tenths (the
   way through each character's current level, as the rows do).

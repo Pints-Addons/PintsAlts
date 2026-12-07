@@ -51,16 +51,32 @@ local function Data() return _G.PintsBisData end
 local LISTKEY = {}
 for _, s in ipairs(SLOTS) do LISTKEY[s[1]] = s[3] or s[1] end
 local function LK(slot) return LISTKEY[slot] or slot end
+-- the class whose lists are shown: your own, or another picked from the class button (just for this session)
+local VIEW = MYCLASS
+-- every class that has lists, by its token ("SHAMAN"), in the game's class order
+local function ClassesWithLists()
+	local D, have, out = Data(), {}, {}
+	for k in pairs(D and D.specs or {}) do local c = k:match("%-(%a+)$"); if c then have[c:upper()] = true end end
+	for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
+		if have[c] then out[#out + 1] = c end
+	end
+	return out
+end
+local function ClassName(c)
+	local n = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c]) or (c:sub(1, 1) .. c:sub(2):lower())
+	local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
+	return col and ("|cff%02x%02x%02x%s|r"):format(col.r * 255, col.g * 255, col.b * 255, n) or n, n
+end
 local function SpecsForClass()
 	local D, out = Data(), {}
 	if not (D and D.specs) then return out end
-	local suffix = "-" .. MYCLASS:lower()
+	local suffix = "-" .. VIEW:lower()
 	for k in pairs(D.specs) do if k:sub(-#suffix) == suffix then out[#out + 1] = k end end
 	table.sort(out)
 	return out
 end
 local function Pretty(spec)
-	local s = spec:gsub("%-" .. MYCLASS:lower() .. "$", ""):gsub("%-", " ")
+	local s = spec:gsub("%-" .. VIEW:lower() .. "$", ""):gsub("%-", " ")
 	return (s:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
 end
 -- WoW Forever's PvP gear comes in a Horde and an Alliance version; the lists can name either, so each piece is swapped
@@ -221,7 +237,7 @@ local function QuestOK(qid)
 	local _, faction, classes = QInfo(qid)
 	local mine = UnitFactionGroup("player") == "Horde" and 1 or 2
 	if faction ~= 0 and faction ~= mine then return false end
-	if classes and classes ~= 0 and band(classes, CLASS_BIT[MYCLASS] or 0) == 0 then return false end
+	if classes and classes ~= 0 and band(classes, CLASS_BIT[VIEW] or 0) == 0 then return false end
 	return true
 end
 -- the step before: when the data points at the other faction's copy (shared steps lead back to the Alliance one - the
@@ -467,8 +483,13 @@ local function PlayedTree()
 end
 -- the list for the spec you're playing: picked by hand while playing this tree, or else the one named for it
 -- (a druid's Feral has two lists - tank and damage: the one you picked for Feral, else the first)
+local otherSpec = {}      -- (the spec picked for another class you're looking at)
 local function Spec()
 	local list = SpecsForClass()
+	if VIEW ~= MYCLASS then
+		for _, k in ipairs(list) do if k == otherSpec[VIEW] then return k end end
+		return list[1]
+	end
 	local key = (UnitName("player") or "") .. "-" .. (GetRealmName() or "")
 	local pick = db.spec and db.spec[key]
 	local s, at = pick, nil
@@ -486,6 +507,7 @@ local function Spec()
 	return list[1]
 end
 local function SetSpec(s)
+	if VIEW ~= MYCLASS then otherSpec[VIEW] = s; BJ.Refresh(); return end
 	db.spec = db.spec or {}
 	db.spec[(UnitName("player") or "") .. "-" .. (GetRealmName() or "")] = { spec = s, tree = PlayedTree() }
 	BJ.Refresh()
@@ -544,6 +566,33 @@ local function Build()
 		end
 		for i = #list + 1, #m.b do m.b[i]:Hide() end
 		m:SetSize(190, 10 + #list * 20); m:ClearAllPoints(); m:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", 0, -2); m:Show()
+	end)
+	-- the class, left of the spec: look at another class's lists (back to your own after a /reload)
+	win.class = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); win.class:SetSize(150, 24); win.class:SetPoint("RIGHT", win.spec, "LEFT", -8, 0)
+	win.class:SetScript("OnClick", function(self)
+		local m = BJ.cmenu
+		if not m then
+			m = CreateFrame("Frame", nil, win, "BackdropTemplate"); BJ.cmenu = m
+			m:SetFrameStrata("DIALOG")
+			m:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			m:SetBackdropColor(0.08, 0.06, 0.04, 0.97); m:SetBackdropBorderColor(0.8, 0.65, 0.3, 1); m.b = {}
+		end
+		if m:IsShown() then m:Hide(); return end
+		if BJ.menu then BJ.menu:Hide() end
+		local list = ClassesWithLists()
+		for i, c in ipairs(list) do
+			local b = m.b[i]
+			if not b then
+				b = CreateFrame("Button", nil, m); b:SetSize(140, 20)
+				b.t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.t:SetPoint("LEFT", 8, 0)
+				local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0, 0.18)
+				m.b[i] = b
+			end
+			b:SetPoint("TOPLEFT", 5, -5 - (i - 1) * 20); b.t:SetText((ClassName(c)) .. (c == MYCLASS and "  |cff909090(you)|r" or ""))
+			b:SetScript("OnClick", function() m:Hide(); VIEW = c; sel = nil; BJ.Refresh() end); b:Show()
+		end
+		for i = #list + 1, #m.b do m.b[i]:Hide() end
+		m:SetSize(150, 10 + #list * 20); m:ClearAllPoints(); m:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", 0, -2); m:Show()
 	end)
 	-- the list: Pre-raid BiS, then each raid's as they're added (top left, opposite the spec)
 	win.tier = CreateFrame("Button", nil, win, "UIPanelButtonTemplate"); win.tier:SetSize(190, 24); win.tier:SetPoint("TOPLEFT", 52, -30)
@@ -1130,8 +1179,9 @@ function BJ.Refresh()
 	ReadLog()
 	local L = List(spec)
 	win.spec:SetText(Pretty(spec) .. "  v")
+	if win.class then win.class:SetText(select(2, ClassName(VIEW)) .. "  v") end
 	win.tier:SetText(CurTier().label .. "  v")
-	local cname = (UnitClass("player"))
+	local cname = select(2, ClassName(VIEW))
 	win.head:SetText(Pretty(spec) .. " " .. (cname or ""))
 	-- (a raid list that doesn't have this spec yet)
 	if next(L) == nil then

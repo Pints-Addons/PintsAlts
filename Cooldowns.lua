@@ -385,22 +385,38 @@ function C.Overlay()
 	ov.sign:SetText(s.open and "-" or "+")
 	ov.title:SetText("Pint's CDs" .. (ready > 0 and ("  |cff40ff40" .. ready .. " ready|r") or (#list == 0 and "  |cff909090none seen|r" or "")))
 	local n = s.open and #list or 0
+	-- three columns - character, cooldown, time left - each as wide as its longest entry, nothing wrapping
+	local wN, wK, wT = 0, 0, 0
 	for i = 1, n do
 		local r = list[i]
 		local ln = ov.lines[i]
 		if not ln then
-			ln = CreateFrame("Frame", nil, ov); ln:SetSize(222, 16); ov.lines[i] = ln
-			ln.l = ln:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ln.l:SetPoint("LEFT", 0, 0); ln.l:SetJustifyH("LEFT"); ln.l:SetWidth(160)
+			ln = CreateFrame("Frame", nil, ov); ln:SetHeight(16); ov.lines[i] = ln
+			ln.n = ln:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ln.n:SetPoint("LEFT", 0, 0); ln.n:SetJustifyH("LEFT")
+			ln.k = ln:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ln.k:SetJustifyH("LEFT")
 			ln.r = ln:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); ln.r:SetPoint("RIGHT", 0, 0); ln.r:SetJustifyH("RIGHT")
+			for _, fs in ipairs({ ln.n, ln.k, ln.r }) do fs:SetWordWrap(false) end
 		end
-		ln:ClearAllPoints(); ln:SetPoint("TOPLEFT", 6, -22 - (i - 1) * 16)
-		ln.l:SetText(ColName(r.c) .. " |cffd0d0d0" .. r.k .. "|r")
-		local l = Left(time() + r.left)
-		ln.r:SetText(LeftText(time() + r.left))
+		for _, fs in ipairs({ ln.n, ln.k, ln.r }) do fs:SetWidth(0) end
+		ln.n:SetText(ColName(r.c)); ln.k:SetText("|cffd0d0d0" .. r.k .. "|r"); ln.r:SetText(LeftText(time() + r.left))
+		wN = math.max(wN, ln.n:GetStringWidth()); wK = math.max(wK, ln.k:GetStringWidth()); wT = math.max(wT, ln.r:GetStringWidth())
+	end
+	wN, wK, wT = math.ceil(wN) + 2, math.ceil(wK) + 2, math.ceil(wT) + 2
+	local GAP, PAD, ROW = 16, 10, 18
+	local inner = wN + GAP + wK + GAP + wT
+	local width = math.max(230, inner + PAD * 2) + 15
+	ov:SetWidth(width)
+	for i = 1, n do
+		local ln = ov.lines[i]
+		ln:SetWidth(width - PAD * 2); ln:SetHeight(ROW)
+		ln:ClearAllPoints(); ln:SetPoint("TOPLEFT", PAD, -24 - (i - 1) * ROW)
+		ln.n:SetWidth(wN)
+		ln.k:ClearAllPoints(); ln.k:SetPoint("LEFT", ln.n, "RIGHT", GAP, 0); ln.k:SetWidth(wK)
+		ln.r:SetWidth(wT)
 		ln:Show()
 	end
 	for i = n + 1, #ov.lines do ov.lines[i]:Hide() end
-	ov:SetHeight(22 + n * 16 + (n > 0 and 4 or 0))
+	ov:SetHeight(22 + n * 18 + (n > 0 and 8 or 0))
 	ov:Show()
 end
 function C.ToggleOverlay()
