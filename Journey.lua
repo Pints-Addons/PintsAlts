@@ -1192,6 +1192,15 @@ function BJ.Refresh()
 		for _, l in ipairs(lines) do l:Hide() end
 		return
 	end
+	-- the weapon set you're not using: a two-hander worn - the one-hand and off-hand rows; a one-hander or off-hand worn -
+	-- the two-hand row. Those rows are greyed out and left out of the counts (your own class only; nothing worn: both count)
+	local idle = {}
+	if VIEW == MYCLASS then
+		local mh, oh = GetInventoryItemID("player", 16), GetInventoryItemID("player", 17)
+		local loc = mh and select(9, GetItemInfo(mh))
+		if loc == "INVTYPE_2HWEAPON" then idle.mainhand, idle.offhand = true, true
+		elseif mh or oh then idle.twohand = true end
+	end
 	-- your target in each slot (the #1 unless you've picked another of the top five)
 	local have, total, firstSlot = 0, 0, nil
 	local targets = {}
@@ -1199,8 +1208,8 @@ function BJ.Refresh()
 		local ids = L[LK(s[1])]
 		if ids and #ids > 0 then
 			local id, rank = Target(spec, s[1], ids)
-			targets[#targets + 1] = { slot = s[1], id = id, rank = rank, ids = ids }
-			total = total + 1
+			targets[#targets + 1] = { slot = s[1], id = id, rank = rank, ids = ids, idle = idle[s[1]] }
+			if not idle[s[1]] then total = total + 1 end
 			firstSlot = firstSlot or s[1]
 		end
 	end
@@ -1214,7 +1223,8 @@ function BJ.Refresh()
 		local bestN = paired and 2 or 1
 		t.state = mine and ((mine <= bestN or mine == t.rank) and "g" or "y") or "r"
 		t.mine = mine
-		if t.state == "g" then nG = nG + 1 elseif t.state == "y" then nY = nY + 1 end
+		if t.idle then -- (not counted)
+		elseif t.state == "g" then nG = nG + 1 elseif t.state == "y" then nY = nY + 1 end
 	end
 	win.prog:SetText("Targets owned:")
 	pcall(CheckSwaps)
@@ -1260,6 +1270,10 @@ function BJ.Refresh()
 				-- the top five)
 				r.mark:SetText(t.mine and ((t.state == "g" and "|cff1a661a" or "|cff8a6000") .. t.mine .. "|r") or "")
 				BJ.EnchantCell(r, spec, s[1])
+				-- (the weapon set you aren't using: greyed out)
+				r:SetAlpha(t.idle and 0.35 or 1)
+				if r.icon.SetDesaturated then r.icon:SetDesaturated(t.idle and true or false) end
+				if t.idle then r.state:SetColorTexture(0.5, 0.5, 0.5, 0.15); r.src:SetText("(" .. BJ.ShortSource(t.id, s[1]) .. ")  |cff707070- not your weapon set right now|r") end
 				r:SetPoint("TOPLEFT", 20, -56 - y * 35); y = y + 1
 				r:Show()
 			else r:Hide() end

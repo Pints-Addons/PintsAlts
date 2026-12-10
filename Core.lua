@@ -59,6 +59,12 @@ local function ScanBasics()
     rec.xp, rec.xpMax = xp, xpMax
     rec.rested = GetXPExhaustion() or 0
     rec.resting = IsResting() and true or false
+    -- (WoW Forever's Legacy talent Well Rested: more rested than the usual cap of 150% of a level shows it's taken - its
+    -- rank is worked out from how far over, and kept account-wide; /alts wellrested <0-5> sets it by hand)
+    if xpMax and xpMax > 0 and rec.rested > xpMax * 1.5 + 1 then
+      local rank = math.min(5, math.ceil(((rec.rested / (xpMax * 1.5)) - 1) / 0.04 - 0.001))
+      if rank > (PintsLedgerDB.wellRested or 0) then PintsLedgerDB.wellRested = rank end
+    end
   end
   rec.money = GetMoney()
   rec.guild = (IsInGuild() and GetGuildInfo("player")) or nil
@@ -764,16 +770,63 @@ function L.ProfessionRanks()
   return out
 end
 
+-- WoW Forever's Legacy talent Well Rested (account-wide): each rank, rested XP builds 4% faster and its cap is 4%
+-- higher - at 5/5, 20% faster and up to 180% of a level instead of 150%
+function L.WellRested() return 1 + 0.04 * math.max(0, math.min(5, tonumber(PintsLedgerDB and PintsLedgerDB.wellRested) or 0)) end
+function L.RestCap() return 1.5 * L.WellRested() end
+-- reading it from the Legacy tree itself: the game's trait configs are searched for the node whose spell is Well Rested
+-- (spell 1225478 on Wowhead) and its rank read. Nil when it can't be found (the game may keep that tree from add-ons);
+-- then whether the spell is known at all, and the rank seen from rested XP past the old cap, still count
+local WELL_RESTED = 1225478
+function L.ReadWellRested()
+  local T = C_Traits
+  local function S(v) return type(issecretvalue) == "function" and issecretvalue(v) end
+  if T and T.GetConfigInfo and T.GetTreeNodes and T.GetNodeInfo and T.GetEntryInfo and T.GetDefinitionInfo then
+    local configs, seen = {}, {}
+    local function add(id) if type(id) == "number" and id > 0 and not seen[id] then seen[id] = true; configs[#configs + 1] = id end end
+    if T.GetConfigIDBySystemID then for sys = 1, 64 do local ok, id = pcall(T.GetConfigIDBySystemID, sys); if ok then add(id) end end end
+    if C_ClassTalents and C_ClassTalents.GetActiveConfigID then local ok, id = pcall(C_ClassTalents.GetActiveConfigID); if ok then add(id) end end
+    for _, cid in ipairs(configs) do
+      local okC, cfg = pcall(T.GetConfigInfo, cid)
+      for _, tree in ipairs(okC and cfg and cfg.treeIDs or {}) do
+        local okT, nodes = pcall(T.GetTreeNodes, tree)
+        for _, nid in ipairs(okT and nodes or {}) do
+          local okN, n = pcall(T.GetNodeInfo, cid, nid)
+          if okN and n and n.entryIDs then
+            for _, eid in ipairs(n.entryIDs) do
+              local okE, e = pcall(T.GetEntryInfo, cid, eid)
+              local okD, d = false, nil
+              if okE and e and e.definitionID then okD, d = pcall(T.GetDefinitionInfo, e.definitionID) end
+              if okD and d and (d.spellID == WELL_RESTED or d.overriddenSpellID == WELL_RESTED) then
+                local r = n.activeRank or n.currentRank or n.ranksPurchased
+                if r ~= nil and not S(r) then return r, "Legacy tree" end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  local known = IsPlayerSpell and IsPlayerSpell(WELL_RESTED)
+  if known and not S(known) then return nil, "known (rank not readable)" end
+  return nil, nil
+end
+function L.CheckWellRested()
+  local ok, r, how = pcall(L.ReadWellRested)
+  if not ok then return end
+  if r then PintsLedgerDB.wellRested = math.max(0, math.min(5, r)); PintsLedgerDB.wellRestedHow = how
+  elseif how then PintsLedgerDB.wellRestedHow = how end
+end
 -- Rested XP right now as a % of a level, counting time since the character logged out
 function L.RestPercent(c)
   if not c.xpMax or c.xpMax <= 0 then return 0 end
   local rested = c.rested or 0
   if c.lastOnline and not (c.name == name and c.realm == realm) then
     local hours = (now() - c.lastOnline) / 3600
-    local perHour = c.xpMax * 0.05 / 8 * (c.resting and 1 or 0.25)   -- 5% of a level per 8h at an inn
+    local perHour = c.xpMax * 0.05 / 8 * (c.resting and 1 or 0.25) * L.WellRested()   -- 5% of a level per 8h at an inn
     rested = rested + hours * perHour
   end
-  rested = math.min(rested, c.xpMax * 1.5)
+  rested = math.min(rested, c.xpMax * L.RestCap())
   if c.level and c.level >= 60 then return 0 end
   return rested / c.xpMax * 100
 end
@@ -854,6 +907,8 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     PintsLedgerDB.guilds = PintsLedgerDB.guilds or {}
     PintsLedgerDB.currencies = PintsLedgerDB.currencies or {}
   elseif event == "PLAYER_LOGIN" then
+    -- (the Legacy tree's Well Rested rank, read a few seconds in, once the game has loaded the talent data)
+    C_Timer.After(5, function() if L.CheckWellRested then L.CheckWellRested() end end)
     name = (GetUnitName and GetUnitName("player", false) or UnitName("player"))
     -- the realm's name can come back empty at login (seen on WoW Forever): fall back to the last realm we knew, so the
     -- character isn't filed a second time under a blank realm

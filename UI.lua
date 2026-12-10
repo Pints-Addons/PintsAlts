@@ -82,7 +82,7 @@ views.roster = { label = "Roster", cols = {
   { "Rest XP", 65, "CENTER", text = function(c)
       if (c.level or 0) >= 60 then return "|cff808080-|r" end
       local p = L.RestPercent(c)
-      local col = p >= 150 and "|cff40ff40" or (p >= 50 and "|cffffd100" or "|cffff6060")
+      local col = p >= L.RestCap() * 100 - 0.5 and "|cff40ff40" or (p >= 50 and "|cffffd100" or "|cffff6060")
       return col .. floor(p) .. "%|r"
     end, sort = function(c) return L.RestPercent(c) end },
   { "Gear Score", 80, "CENTER", text = function(c)
@@ -1064,6 +1064,17 @@ SLASH_PINTSLEDGER1 = "/alts"
 SLASH_PINTSLEDGER2 = "/ledger"
 SLASH_PINTSLEDGER3 = "/pl"
 SlashCmdList.PINTSLEDGER = function(msg)
+  -- /alts wellrested 5: your Legacy talent Well Rested's rank (0-5), for the Rest XP column
+  local wr = (msg or ""):lower():match("^%s*wellrested%s*(%d*)%s*$")
+  if wr then
+    if wr ~= "" then PintsLedgerDB.wellRested = math.max(0, math.min(5, tonumber(wr))); PintsLedgerDB.wellRestedHow = "set by hand"
+    elseif L.CheckWellRested then L.CheckWellRested() end
+    print(("|cffd4a017Pint's Alts:|r Well Rested %d/5 - rested XP builds %d%% faster, up to %d%% of a level. (/alts wellrested 0-5 to change)"):format(
+      PintsLedgerDB.wellRested or 0, (PintsLedgerDB.wellRested or 0) * 4, math.floor(L.RestCap() * 100 + 0.5))
+      .. (PintsLedgerDB.wellRestedHow and ("  |cff909090(" .. PintsLedgerDB.wellRestedHow .. ")|r") or ""))
+    if L.Refresh then pcall(L.Refresh) end
+    return
+  end
   if (msg or ""):lower():match("^%s*classic%s*$") then
     PintsLedgerDB.showUnconfirmed = not PintsLedgerDB.showUnconfirmed
     print("|cffd4a017Pint's Alts:|r " .. (PintsLedgerDB.showUnconfirmed and "showing raid and world-drop gear not yet confirmed on WoW Forever." or "hiding raid and world-drop gear not yet confirmed on WoW Forever (/alts classic shows it)."))

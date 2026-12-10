@@ -1,5 +1,12 @@
 Pint's Alts - Changelog
 
+v1.6.29
+- Rest XP (Roster): counts WoW Forever's Legacy talent Well Rested - 4% faster and a 4% higher cap per rank, so at
+  5/5 rested XP builds 20% faster and tops out at 180% of a level instead of 150%. The rank is read from your Legacy talents
+  at login (or worked out once a character's rested XP goes past 150%); /alts wellrested shows it, /alts wellrested 5 sets it.
+- BiS Journey: the weapon set you aren't using is greyed out - wearing a two-hander, the One-hand and Off hand rows;
+  wearing a one-hander or off-hand, the Two-hand row - and left out of "Targets owned" (your own class only).
+
 v1.6.28
 - BiS Journey: a class button beside the spec button - look at any class's BiS lists (each class's specs, its
   enchants and class quests). Back to your own class after a /reload.
