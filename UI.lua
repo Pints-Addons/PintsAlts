@@ -79,12 +79,17 @@ local LEVEL = { "Level", 55, "CENTER", text = LevelText, sort = function(c) retu
 
 views.roster = { label = "Roster", cols = {
   NAME, LEVEL,
-  { "Rest XP", 65, "CENTER", text = function(c)
+  -- rested XP as a % of a level (up to 150%, more with Well Rested), or - right-click the header - as a % of how much
+  -- this character can hold (100% = full). A character with Well Rested shows its rank after it ("WR 3")
+  { "Rest XP", 100, "CENTER", restCol = true, text = function(c)
       if (c.level or 0) >= 60 then return "|cff808080-|r" end
-      local p = L.RestPercent(c)
-      local col = p >= L.RestCap() * 100 - 0.5 and "|cff40ff40" or (p >= 50 and "|cffffd100" or "|cffff6060")
-      return col .. floor(p) .. "%|r"
-    end, sort = function(c) return L.RestPercent(c) end },
+      local p, cap = L.RestPercent(c), L.RestCap(c) * 100
+      local full = p >= cap - 0.5
+      local shown = PintsLedgerDB.ui.restOfCap and (p / cap * 100) or p
+      local col = full and "|cff40ff40" or ((p >= 50 or (PintsLedgerDB.ui.restOfCap and shown >= 33)) and "|cffffd100" or "|cffff6060")
+      local wr = L.WellRestedRank(c)
+      return col .. floor(shown) .. "%|r" .. (wr > 0 and ("  |cff9b8cffWR " .. wr .. "|r") or "")
+    end, sort = function(c) local p = L.RestPercent(c); return PintsLedgerDB.ui.restOfCap and p / L.RestCap(c) or p end },
   { "Gear Score", 80, "CENTER", text = function(c)
       local gs, col = GS(c)
       if not gs then return "|cff808080-|r" end
@@ -288,19 +293,37 @@ function Refresh()
       b:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
       b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
       b.text:SetPoint("LEFT", 4, 0); b.text:SetPoint("RIGHT", -4, 0)
-      b:SetScript("OnClick", function(self)
+      b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+      b:SetScript("OnClick", function(self, btn)
         local ui = PintsLedgerDB.ui
+        -- right-click Rest XP: % of a level, or % of what this character can hold
+        if btn == "RightButton" then
+          if self.restCol then ui.restOfCap = not ui.restOfCap; Refresh(); if self:IsMouseOver() then self:GetScript("OnEnter")(self) end end
+          return
+        end
         if ui.sortCol == self.index then ui.sortAsc = not (ui.sortAsc ~= false) else ui.sortCol, ui.sortAsc = self.index, true end
         Refresh()
       end)
+      b:SetScript("OnEnter", function(self)
+        if not self.restCol then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Rest XP")
+        if PintsLedgerDB.ui.restOfCap then GameTooltip:AddLine("Shown as how full each character's rested pool is (100% = full).", 1, 1, 1, true)
+        else GameTooltip:AddLine("Shown as a % of a level: full at 150%, more with Well Rested (up to 180% at 5/5).", 1, 1, 1, true) end
+        GameTooltip:AddLine("Right-click to switch. Left-click sorts.", 0.6, 0.6, 0.6)
+        GameTooltip:AddLine("WR 4 after it: that character has the Legacy talent Well Rested at 4/5 (rested XP builds 16% faster and holds 16% more).", 0.61, 0.55, 1, true)
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
       headerBtns[j] = b
     end
     b.index = j
+    b.restCol = col.restCol
     b:ClearAllPoints(); b:SetPoint("LEFT", header, "LEFT", x, 0); b:SetWidth(col[2] - 2)
     b.text:SetJustifyH(col[3])
     local ui = PintsLedgerDB.ui
     local arrow = ((ui.sortCol or 1) == j) and ((ui.sortAsc ~= false) and " |TInterface\\Buttons\\Arrow-Up-Up:12|t" or " |TInterface\\Buttons\\Arrow-Down-Up:12|t") or ""
-    b.text:SetText(col[1] .. arrow)
+    b.text:SetText(((col.restCol and PintsLedgerDB.ui.restOfCap) and "Rest full" or col[1]) .. arrow)
     b:Show()
     x = x + col[2]
   end
@@ -1067,11 +1090,13 @@ SlashCmdList.PINTSLEDGER = function(msg)
   -- /alts wellrested 5: your Legacy talent Well Rested's rank (0-5), for the Rest XP column
   local wr = (msg or ""):lower():match("^%s*wellrested%s*(%d*)%s*$")
   if wr then
-    if wr ~= "" then PintsLedgerDB.wellRested = math.max(0, math.min(5, tonumber(wr))); PintsLedgerDB.wellRestedHow = "set by hand"
+    if wr ~= "" then L.SetWellRested(tonumber(wr))
     elseif L.CheckWellRested then L.CheckWellRested() end
-    print(("|cffd4a017Pint's Alts:|r Well Rested %d/5 - rested XP builds %d%% faster, up to %d%% of a level. (/alts wellrested 0-5 to change)"):format(
-      PintsLedgerDB.wellRested or 0, (PintsLedgerDB.wellRested or 0) * 4, math.floor(L.RestCap() * 100 + 0.5))
-      .. (PintsLedgerDB.wellRestedHow and ("  |cff909090(" .. PintsLedgerDB.wellRestedHow .. ")|r") or ""))
+    local me = L.Record(L.Me())
+    local rk = L.WellRestedRank(me)
+    print(("|cffd4a017Pint's Alts:|r this character's Well Rested %d/5 - rested XP builds %d%% faster, up to %d%% of a level. (/alts wellrested 0-5 to change)"):format(
+      rk, rk * 4, math.floor(L.RestCap(me) * 100 + 0.5))
+      .. (me and me.wellRestedHow and ("  |cff909090(" .. me.wellRestedHow .. ")|r") or ""))
     if L.Refresh then pcall(L.Refresh) end
     return
   end

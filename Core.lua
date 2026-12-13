@@ -59,11 +59,11 @@ local function ScanBasics()
     rec.xp, rec.xpMax = xp, xpMax
     rec.rested = GetXPExhaustion() or 0
     rec.resting = IsResting() and true or false
-    -- (WoW Forever's Legacy talent Well Rested: more rested than the usual cap of 150% of a level shows it's taken - its
-    -- rank is worked out from how far over, and kept account-wide; /alts wellrested <0-5> sets it by hand)
+    -- (WoW Forever's Legacy talent Well Rested, this character's own: more rested than the usual cap of 150% of a level
+    -- shows it's taken - its rank is worked out from how far over; /alts wellrested <0-5> sets it by hand)
     if xpMax and xpMax > 0 and rec.rested > xpMax * 1.5 + 1 then
       local rank = math.min(5, math.ceil(((rec.rested / (xpMax * 1.5)) - 1) / 0.04 - 0.001))
-      if rank > (PintsLedgerDB.wellRested or 0) then PintsLedgerDB.wellRested = rank end
+      if rank > (rec.wellRested or 0) then rec.wellRested = rank; rec.wellRestedHow = "seen from rested XP" end
     end
   end
   rec.money = GetMoney()
@@ -511,7 +511,8 @@ function ScanBank()
 end
 
 local function ScanMail()
-  local n = GetInboxNumItems() or 0
+  local n = tonumber(GetInboxNumItems()) or 0
+  n = n > 0 and math.floor(n) or 0           -- (WoW Forever can say -0 for an empty mailbox)
   local items = {}
   for i = 1, n do
     for a = 1, (ATTACHMENTS_MAX_RECEIVE or 12) do
@@ -530,11 +531,25 @@ local function ScanMail()
 end
 
 local function ScanAuctions()
+  local AH = C_AuctionHouse
   if GetNumAuctionItems then
     rec.auctions = select(1, GetNumAuctionItems("owner")) or 0
     rec.bids = select(1, GetNumAuctionItems("bidder")) or 0
+  elseif AH and AH.GetNumOwnedAuctions then
+    -- (WoW Forever: the modern auction house - your auctions and bids as the game last listed them)
+    local ok, a = pcall(AH.GetNumOwnedAuctions)
+    if ok and type(a) == "number" then rec.auctions = a end
+    if AH.GetNumBids then local okB, b = pcall(AH.GetNumBids); if okB and type(b) == "number" then rec.bids = b end end
   end
   rec.ahSeen = now()
+end
+-- (WoW Forever: opening the auction house asks it for your auctions and bids, so the counts are right without visiting
+-- the Auctions tab)
+local function AskAuctions()
+  local AH = C_AuctionHouse
+  if not (AH and AH.QueryOwnedAuctions) or GetNumAuctionItems then return end
+  pcall(AH.QueryOwnedAuctions, {})
+  if AH.QueryBids then pcall(AH.QueryBids, {}, {}) end
 end
 
 -- Every recipe this character knows, per profession (for the recipe book): { name, link, section }
@@ -770,10 +785,11 @@ function L.ProfessionRanks()
   return out
 end
 
--- WoW Forever's Legacy talent Well Rested (account-wide): each rank, rested XP builds 4% faster and its cap is 4%
--- higher - at 5/5, 20% faster and up to 180% of a level instead of 150%
-function L.WellRested() return 1 + 0.04 * math.max(0, math.min(5, tonumber(PintsLedgerDB and PintsLedgerDB.wellRested) or 0)) end
-function L.RestCap() return 1.5 * L.WellRested() end
+-- WoW Forever's Legacy talent Well Rested (each character's own): each rank, rested XP builds 4% faster and its cap is
+-- 4% higher - at 5/5, 20% faster and up to 180% of a level instead of 150%. c: a character's record (nil: this one)
+function L.WellRestedRank(c) c = c or rec; return math.max(0, math.min(5, tonumber(c and c.wellRested) or 0)) end
+function L.WellRested(c) return 1 + 0.04 * L.WellRestedRank(c) end
+function L.RestCap(c) return 1.5 * L.WellRested(c) end
 -- reading it from the Legacy tree itself: the game's trait configs are searched for the node whose spell is Well Rested
 -- (spell 1225478 on Wowhead) and its rank read. Nil when it can't be found (the game may keep that tree from add-ons);
 -- then whether the spell is known at all, and the rank seen from rested XP past the old cap, still count
@@ -812,21 +828,25 @@ function L.ReadWellRested()
   return nil, nil
 end
 function L.CheckWellRested()
+  if not rec then return end
+  -- (the old account-wide setting: Well Rested is learned per character, so it's no longer used)
+  PintsLedgerDB.wellRested, PintsLedgerDB.wellRestedHow = nil, nil
   local ok, r, how = pcall(L.ReadWellRested)
   if not ok then return end
-  if r then PintsLedgerDB.wellRested = math.max(0, math.min(5, r)); PintsLedgerDB.wellRestedHow = how
-  elseif how then PintsLedgerDB.wellRestedHow = how end
+  if r then rec.wellRested = math.max(0, math.min(5, r)); rec.wellRestedHow = how
+  elseif how then rec.wellRestedHow = how end
 end
+function L.SetWellRested(r) if rec then rec.wellRested = math.max(0, math.min(5, r)); rec.wellRestedHow = "set by hand" end end
 -- Rested XP right now as a % of a level, counting time since the character logged out
 function L.RestPercent(c)
   if not c.xpMax or c.xpMax <= 0 then return 0 end
   local rested = c.rested or 0
   if c.lastOnline and not (c.name == name and c.realm == realm) then
     local hours = (now() - c.lastOnline) / 3600
-    local perHour = c.xpMax * 0.05 / 8 * (c.resting and 1 or 0.25) * L.WellRested()   -- 5% of a level per 8h at an inn
+    local perHour = c.xpMax * 0.05 / 8 * (c.resting and 1 or 0.25) * L.WellRested(c)   -- 5% of a level per 8h at an inn
     rested = rested + hours * perHour
   end
-  rested = math.min(rested, c.xpMax * L.RestCap())
+  rested = math.min(rested, c.xpMax * L.RestCap(c))
   if c.level and c.level >= 60 then return 0 end
   return rested / c.xpMax * 100
 end
@@ -964,7 +984,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     for _, e in ipairs({ "PLAYER_MONEY", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING",
       "PLAYER_GUILD_UPDATE", "HEARTHSTONE_BOUND", "SKILL_LINES_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
       "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "MAIL_INBOX_UPDATE",
-      "AUCTION_OWNED_LIST_UPDATE", "AUCTION_BIDDER_LIST_UPDATE", "AUCTION_HOUSE_SHOW", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE",
+      "AUCTION_OWNED_LIST_UPDATE", "AUCTION_BIDDER_LIST_UPDATE", "AUCTION_HOUSE_SHOW", "OWNED_AUCTIONS_UPDATED", "BIDS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE",
       "TIME_PLAYED_MSG", "PLAYER_LOGOUT", "ZONE_CHANGED_NEW_AREA", "UPDATE_FACTION", "UNIT_INVENTORY_CHANGED", "TRADE_SKILL_LIST_UPDATE", "CURRENCY_DISPLAY_UPDATE",
       "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "LEARNED_SPELL_IN_TAB", "SPELLS_CHANGED" }) do
       pcall(ev.RegisterEvent, ev, e)   -- events this game version lacks are skipped
@@ -1017,7 +1037,9 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     if L.bankOpen then Soon("bank", ScanBank) end
   elseif event == "MAIL_INBOX_UPDATE" then
     Soon("mail", ScanMail)
-  elseif event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_BIDDER_LIST_UPDATE" then
+  elseif event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_BIDDER_LIST_UPDATE"
+      or event == "OWNED_AUCTIONS_UPDATED" or event == "BIDS_UPDATED" or event == "AUCTION_HOUSE_AUCTION_CREATED" then
+    if event == "AUCTION_HOUSE_SHOW" then C_Timer.After(0.5, AskAuctions) end
     Soon("ah", ScanAuctions, 1)
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" then
     Soon("trade", ScanTradeSkill, 0.5)

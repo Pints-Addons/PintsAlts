@@ -1,5 +1,17 @@
 Pint's Alts - Changelog
 
+v1.6.30
+- Cooldowns (window and overlay): the time left shades from red (4 days or more) through orange and yellow to
+  yellow-green (under 4 hours), a step every 4 hours. Only "Ready" is full green now.
+- Rest XP (Roster): Well Rested is each character's own now (it was one setting for the whole account) - read from that
+  character's Legacy talents at login, or worked out once its rested XP goes past 150%. A character that has it shows its
+  rank after the number ("WR 4"), and only it gets the faster build-up and the higher cap. /alts wellrested sets the
+  character you're on.
+- Rest XP: right-click the column header to switch between % of a level and how full each character's rested pool is
+  (100% = full, whatever its cap). Hover the header for a reminder.
+- Activity: Auctions and Bids count on WoW Forever (they stayed 0 - its auction house works differently); opening the
+  auction house asks for them. An empty mailbox shows 0, not "-0".
+
 v1.6.29
 - Rest XP (Roster): counts WoW Forever's Legacy talent Well Rested - 4% faster and a 4% higher cap per rank, so at
   5/5 rested XP builds 20% faster and tops out at 180% of a level instead of 150%. The rank is read from your Legacy talents

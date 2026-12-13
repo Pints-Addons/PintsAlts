@@ -148,14 +148,21 @@ local function Left(exp)
 	if h > 0 then return ("%dh %dm"):format(h, m) end
 	return ("%dm"):format(math.max(1, m))
 end
--- the time left, coloured by how long: over 48 hours red, 24-48 orange, 12-24 yellow, under 12 green; "Ready" white-green
+-- the time left, coloured along red - orange - yellow - yellow-green in 4-hour steps: 4 days or more red, the last
+-- 4 hours yellow-green; only "Ready" is full green
+local function TimeColour(s)
+	local step = math.min(24, math.max(1, math.ceil(s / 14400)))     -- 24 four-hour steps across 4 days
+	local hue = 90 * (24 - step) / 23                                  -- 0 = red ... 90 = yellow-green (green is 120)
+	local r = hue <= 60 and 1 or 1 - (hue - 60) / 60
+	local g = hue >= 60 and 1 or hue / 60
+	return ("ff%02x%02x40"):format(math.floor((0.25 + 0.75 * r) * 255 + 0.5), math.floor((0.25 + 0.75 * g) * 255 + 0.5))
+end
 local function LeftText(exp)
 	local l = Left(exp)
 	if not l then return "|cff40ff40Ready|r" end
 	local s = (exp or 0) - time()
 	if s > 40 * 86400 then s = s - WRAP end
-	local col = (s > 48 * 3600 and "ffff4040") or (s > 24 * 3600 and "ffff9030") or (s > 12 * 3600 and "ffffe040") or "ff80ff80"
-	return "|c" .. col .. l .. "|r"
+	return "|c" .. TimeColour(s) .. l .. "|r"
 end
 local function ColName(c)
 	local col = (RAID_CLASS_COLORS or {})[c.rec.classFile or ""]
