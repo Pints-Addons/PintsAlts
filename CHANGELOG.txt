@@ -1,5 +1,9 @@
 Pint's Alts - Changelog
 
+v1.6.31
+- The /played Pint's Alts asks for at login stays out of chat even when the server is slow to answer (it used to show up
+  in chat seconds later).
+
 v1.6.30
 - Cooldowns (window and overlay): the time left shades from red (4 days or more) through orange and yellow to
   yellow-green (under 4 hours), a step every 4 hours. Only "Ready" is full green now.

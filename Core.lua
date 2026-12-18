@@ -980,7 +980,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2)
     pcall(ScanBasics); pcall(ScanTalents); pcall(ScanSkills); pcall(ScanBags); pcall(ScanReps); pcall(ScanCurrencies)
     C_Timer.After(3, function() pcall(ScanGear); pcall(ScanBasics) end)
     -- Altoholic/DataStore already asks for /played at login; only ask ourselves if nobody does
-    C_Timer.After(12, function() if not rec.playedAt or now() - rec.playedAt > 60 then playedAsked = true; RequestTimePlayed() end end)
+    C_Timer.After(12, function() if not rec.playedAt or now() - rec.playedAt > 60 then playedAsked = true; L.QuietPlayed() end end)
     for _, e in ipairs({ "PLAYER_MONEY", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING",
       "PLAYER_GUILD_UPDATE", "HEARTHSTONE_BOUND", "SKILL_LINES_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
       "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "MAIL_INBOX_UPDATE",
@@ -1056,7 +1056,22 @@ local bf = CreateFrame("Frame")
 bf:RegisterEvent("BANKFRAME_CLOSED")
 bf:SetScript("OnEvent", function() L.bankOpen = false end)
 
--- keep our own /played request out of chat
+-- keep our own /played request out of chat: the chat windows stop listening for the answer until it has come (or a
+-- minute has gone by) - with a slow server it used to turn up in chat seconds later, after the old way had given up
+function L.QuietPlayed()
+  if not RequestTimePlayed then return end
+  local frames = {}
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do
+    local f = _G["ChatFrame" .. i]
+    if f and f.IsEventRegistered and f:IsEventRegistered("TIME_PLAYED_MSG") then f:UnregisterEvent("TIME_PLAYED_MSG"); frames[#frames + 1] = f end
+  end
+  local w = CreateFrame("Frame")
+  local function Back() w:UnregisterAllEvents(); for _, f in ipairs(frames) do f:RegisterEvent("TIME_PLAYED_MSG") end; wipe(frames) end
+  w:RegisterEvent("TIME_PLAYED_MSG")
+  w:SetScript("OnEvent", function() C_Timer.After(0, Back) end)
+  C_Timer.After(60, Back)
+  RequestTimePlayed()
+end
 if ChatFrame_DisplayTimePlayed then
   local orig = ChatFrame_DisplayTimePlayed
   ChatFrame_DisplayTimePlayed = function(...)
