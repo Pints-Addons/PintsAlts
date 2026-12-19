@@ -1,5 +1,10 @@
 Pint's Alts - Changelog
 
+v1.6.32
+- The login /played could still land in chat on a very slow server (10+ seconds of lag): Pint's Panel asks for it too,
+  and its second question came back after chat was listening again. Now one question goes out and both add-ons share
+  the answer, with up to 2 minutes to wait for it.
+
 v1.6.31
 - The /played Pint's Alts asks for at login stays out of chat even when the server is slow to answer (it used to show up
   in chat seconds later).

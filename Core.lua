@@ -1058,18 +1058,23 @@ bf:SetScript("OnEvent", function() L.bankOpen = false end)
 
 -- keep our own /played request out of chat: the chat windows stop listening for the answer until it has come (or a
 -- minute has gone by) - with a slow server it used to turn up in chat seconds later, after the old way had given up
+local quietBusy
 function L.QuietPlayed()
   if not RequestTimePlayed then return end
+  -- one question at a time: a second ask (Pint's Panel asks too) while the first is out would come back after chat was
+  -- listening again - with a slow server, that answer landed in chat. Everyone listening gets the one answer.
+  if quietBusy then return end
+  quietBusy = true
   local frames = {}
   for i = 1, (NUM_CHAT_WINDOWS or 10) do
     local f = _G["ChatFrame" .. i]
     if f and f.IsEventRegistered and f:IsEventRegistered("TIME_PLAYED_MSG") then f:UnregisterEvent("TIME_PLAYED_MSG"); frames[#frames + 1] = f end
   end
   local w = CreateFrame("Frame")
-  local function Back() w:UnregisterAllEvents(); for _, f in ipairs(frames) do f:RegisterEvent("TIME_PLAYED_MSG") end; wipe(frames) end
+  local function Back() quietBusy = nil; w:UnregisterAllEvents(); for _, f in ipairs(frames) do f:RegisterEvent("TIME_PLAYED_MSG") end; wipe(frames) end
   w:RegisterEvent("TIME_PLAYED_MSG")
   w:SetScript("OnEvent", function() C_Timer.After(0, Back) end)
-  C_Timer.After(60, Back)
+  C_Timer.After(120, Back)
   RequestTimePlayed()
 end
 if ChatFrame_DisplayTimePlayed then
