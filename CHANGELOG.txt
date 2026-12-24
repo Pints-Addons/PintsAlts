@@ -1,5 +1,11 @@
 Pint's Alts - Changelog
 
+v1.6.33
+- BiS Journey: a "Phase 1 raids" list beside Pre-raid BiS (pick it in the drop-down at the top left) - Molten Core,
+  Onyxia's Lair, The Barrow Deeps and Hyjal Summit gear for 27 specs, from Wowhead's WoW Forever guides (December 20):
+  each guide's raid set first, then its ranked picks for the slot. Enhancement Shaman and Discipline Priest don't have a
+  raid list on Wowhead yet, so they show "no list for this spec yet" there.
+
 v1.6.32
 - The login /played could still land in chat on a very slow server (10+ seconds of lag): Pint's Panel asks for it too,
   and its second question came back after chat was listening again. Now one question goes out and both add-ons share
